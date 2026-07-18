@@ -32,6 +32,14 @@ diff --git a/vllm/entrypoints/serve/dev/rlhf/api_router.py b/vllm/entrypoints/se
 index 310e4021e..5754ecc59 100644
 --- a/vllm/entrypoints/serve/dev/rlhf/api_router.py
 +++ b/vllm/entrypoints/serve/dev/rlhf/api_router.py
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: Apache-2.0
+ # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
+ 
++import asyncio
+ import json
+ from http import HTTPStatus
+ from typing import Annotated
 @@ -91,6 +91,47 @@ async def resume_generation(raw_request: Request) -> JSONResponse:
          )
 
@@ -93,6 +101,97 @@ index 310e4021e..5754ecc59 100644
  @router.post("/update_weights")
  async def update_weights(raw_request: Request):
      try:
+@@ -157,6 +158,90 @@ async def finish_weight_update(raw_request: Request):
+     await engine_client(raw_request).finish_weight_update()
+     return JSONResponse(content={"message": "Weight update finished"})
+
+
++@router.post("/weights_checker")
++@router.post("/check_weights")
++async def check_weights(raw_request: Request):
++    """Run the debug weight checker on every vLLM worker rank."""
++    try:
++        body = await raw_request.json()
++    except json.JSONDecodeError as e:
++        raise HTTPException(status_code=HTTPStatus.BAD_REQUEST.value, detail="Invalid JSON format") from e  # noqa: B904
++    action = body.get("action") if isinstance(body, dict) else None
++    if action not in {"snapshot", "reset_tensors", "compare"}:
++        raise HTTPException(
++            status_code=HTTPStatus.BAD_REQUEST.value,
++            detail="action must be one of: snapshot, reset_tensors, compare",
++        )
++    try:
++        results = await engine_client(raw_request).collective_rpc(
++            method="check_weights", kwargs={"action": action}
++        )
++        rank_results = results or []
++        content = {"action": action, "success": True, "results": rank_results}
++        if action == "compare" and any(
++            not isinstance(result, dict) or not result.get("equal", False)
++            for result in rank_results
++        ):
++            content["success"] = False
++            return JSONResponse(content=content, status_code=HTTPStatus.BAD_REQUEST.value)
++        return JSONResponse(content=content)
++    except ValueError as err:
++        return JSONResponse(
++            content={"action": action, "success": False, "error": str(err)},
++            status_code=HTTPStatus.BAD_REQUEST.value,
++        )
++    except Exception as err:  # pragma: no cover - defensive
++        logger.exception("Failed to check weights")
++        return JSONResponse(
++            content={"action": action, "success": False, "error": str(err)},
++            status_code=HTTPStatus.INTERNAL_SERVER_ERROR.value,
++        )
++
++
++@router.post("/pull_weights")
++async def pull_weights(raw_request: Request):
++    """Materialize one published full checkpoint into the local disk path."""
++    try:
++        body = await raw_request.json()
++    except json.JSONDecodeError as e:
++        raise HTTPException(status_code=HTTPStatus.BAD_REQUEST.value, detail="Invalid JSON format") from e  # noqa: B904
++    if not isinstance(body, dict):
++        raise HTTPException(
++            status_code=HTTPStatus.BAD_REQUEST.value,
++            detail="Request body must be a JSON object",
++        )
++    required = ("local_checkpoint_dir", "source_dir", "target_version")
++    missing = [name for name in required if name not in body]
++    if missing:
++        raise HTTPException(
++            status_code=HTTPStatus.BAD_REQUEST.value,
++            detail=f"Missing pull_weights fields: {', '.join(missing)}",
++        )
++    from vime.backends.vllm_utils.checkpoint_receiver import (
++        CheckpointReceiveError,
++        materialize_checkpoint,
++    )
++    try:
++        result = await asyncio.to_thread(
++            materialize_checkpoint,
++            local_checkpoint_dir=body["local_checkpoint_dir"],
++            source_dir=body["source_dir"],
++            target_version=body["target_version"],
++        )
++        return JSONResponse(content=result, status_code=HTTPStatus.OK.value)
++    except CheckpointReceiveError as err:
++        return JSONResponse(
++            content={"success": False, "error": str(err)},
++            status_code=err.status_code,
++        )
++    except Exception as err:  # pragma: no cover - defensive
++        logger.exception("Failed to materialize checkpoint")
++        return JSONResponse(
++            content={"success": False, "error": str(err)},
++            status_code=HTTPStatus.INTERNAL_SERVER_ERROR.value,
++        )
++
++
+ @router.get("/get_world_size")
+ async def get_world_size(
 diff --git a/vllm/model_executor/layers/fused_moe/all2all_utils.py b/vllm/model_executor/layers/fused_moe/all2all_utils.py
 index 6af93bfde..3dc364aa4 100644
 --- a/vllm/model_executor/layers/fused_moe/all2all_utils.py
@@ -127,7 +226,7 @@ diff --git a/vllm/v1/worker/gpu/model_runner.py b/vllm/v1/worker/gpu/model_runne
 index c74307d0b..6bc90d186 100644
 --- a/vllm/v1/worker/gpu/model_runner.py
 +++ b/vllm/v1/worker/gpu/model_runner.py
-@@ -371,6 +371,11 @@ class GPUModelRunner(LoRAModelRunnerMixin):
+@@ -371,6 +371,22 @@ class GPUModelRunner(LoRAModelRunnerMixin):
      def get_model(self) -> nn.Module:
          return self.model
 
@@ -136,6 +235,17 @@ index c74307d0b..6bc90d186 100644
 +            return None
 +        return self.speculator.model
 +
++    def check_weights(self, action: str) -> dict:
++        # Keep the debug checker identical between the v1 and v2 runners.
++        from vllm.v1.worker.gpu_model_runner import GPUModelRunner as GPUModelRunnerV1
++
++        return GPUModelRunnerV1.check_weights(self, action)  # type: ignore[arg-type]
++
++    def _weight_check_state(self):
++        model = self.get_model()
++        yield from model.named_parameters()
++        yield from model.named_buffers()
++
      def reload_weights(self, *args, **kwargs) -> None:
          # TODO(Wentao): Use full version instead of import when fully migrated to v2
          from vllm.v1.worker.gpu_model_runner import GPUModelRunner as GPUModelRunnerV1
@@ -143,7 +253,7 @@ diff --git a/vllm/v1/worker/gpu_model_runner.py b/vllm/v1/worker/gpu_model_runne
 index e9b23f1c6..102eb8354 100644
 --- a/vllm/v1/worker/gpu_model_runner.py
 +++ b/vllm/v1/worker/gpu_model_runner.py
-@@ -3266,6 +3266,17 @@ class GPUModelRunner(
+@@ -3266,6 +3266,84 @@ class GPUModelRunner(
              return self.model.unwrap()
          return self.model
 
@@ -158,6 +268,73 @@ index e9b23f1c6..102eb8354 100644
 +            return cast(nn.Module, model.unwrap())
 +        return cast(nn.Module | None, model)
 +
++    def check_weights(self, action: str) -> dict[str, Any]:
++        """Debug-only snapshot/reset/compare operations for VIME."""
++        ignored_patterns = ("cos_sin_cache", "inv_freq", "freqs_cis", "_weight_fp32")
++
++        def ignored_buffer(name: str) -> bool:
++            return any(pattern in name for pattern in ignored_patterns)
++
++        def random_like(tensor: torch.Tensor) -> torch.Tensor:
++            if tensor.dtype.is_floating_point:
++                return torch.rand(tensor.shape, device=tensor.device, dtype=torch.float32).to(tensor.dtype)
++            if tensor.dtype == torch.bool:
++                return torch.rand(tensor.shape, device=tensor.device) > 0.5
++            if tensor.dtype.is_complex:
++                real = torch.rand(tensor.shape, device=tensor.device, dtype=torch.float32)
++                imag = torch.rand(tensor.shape, device=tensor.device, dtype=torch.float32)
++                return torch.complex(real, imag).to(tensor.dtype)
++            info = torch.iinfo(tensor.dtype)
++            return torch.randint(info.min, info.max, tensor.shape, device=tensor.device, dtype=tensor.dtype)
++        if action == "snapshot":
++            snapshot = {
++                name: tensor.detach().cpu().clone()
++                for name, tensor in self._weight_check_state()
++            }
++            self._weight_check_snapshot = snapshot
++            return {"action": action, "success": True, "tensor_count": len(snapshot)}
++        if action == "reset_tensors":
++            if getattr(self, "_weight_check_snapshot", None) is None:
++                raise RuntimeError("reset_tensors requires a prior snapshot")
++            with torch.inference_mode():
++                for name, tensor in self._weight_check_state():
++                    if ignored_buffer(name):
++                        continue
++                    tensor.copy_(random_like(tensor))
++            return {
++                "action": action,
++                "success": True,
++                "tensor_count": len(self._weight_check_snapshot),
++            }
++        if action == "compare":
++            snapshot = getattr(self, "_weight_check_snapshot", None)
++            if snapshot is None:
++                raise RuntimeError("compare requires a prior snapshot")
++            current = dict(self._weight_check_state())
++            mismatches = []
++            for name, expected in snapshot.items():
++                actual = current.get(name)
++                if actual is None or actual.dtype != expected.dtype or tuple(actual.shape) != tuple(expected.shape):
++                    mismatches.append(name)
++                    continue
++                if not torch.equal(actual.detach().cpu(), expected):
++                    mismatches.append(name)
++            mismatches.extend(name for name in current if name not in snapshot)
++            return {
++                "action": action,
++                "success": True,
++                "equal": not mismatches,
++                "tensor_count": len(snapshot),
++                "mismatched_tensors": mismatches[:32],
++                "mismatch_count": len(mismatches),
++            }
++        raise ValueError(f"Unsupported weight check action: {action!r}")
++
++    def _weight_check_state(self):
++        model = self.get_model()
++        yield from model.named_parameters()
++        yield from model.named_buffers()
++
      def get_supported_generation_tasks(self) -> list[GenerationTask]:
          model = self.get_model()
          supported_tasks = list[GenerationTask]()
@@ -165,10 +342,13 @@ diff --git a/vllm/v1/worker/gpu_worker.py b/vllm/v1/worker/gpu_worker.py
 index 03433ed75..4ce029d58 100644
 --- a/vllm/v1/worker/gpu_worker.py
 +++ b/vllm/v1/worker/gpu_worker.py
-@@ -905,6 +905,30 @@ class Worker(WorkerBase):
+@@ -905,6 +905,33 @@ class Worker(WorkerBase):
      def get_model(self) -> nn.Module:
          return self.model_runner.get_model()
 
++    def check_weights(self, action: str) -> dict:
++        return self.model_runner.check_weights(action)
++
 +    def get_draft_model(self) -> nn.Module | None:
 +        return self.model_runner.get_draft_model()
 +
