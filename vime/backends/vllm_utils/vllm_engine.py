@@ -388,13 +388,12 @@ class VLLMEngine(RayActor):
         return self._make_request("finish_weight_update", {})
 
     def pull_weights(self, target_version: int):
+        # The rollout server owns the source/local paths.  This is required for
+        # external vLLM deployments where the server's mount points differ from
+        # the trainer's paths.
         return self._make_request(
             "pull_weights",
-            {
-                "local_checkpoint_dir": self.args.update_weight_local_checkpoint_dir,
-                "source_dir": self.args.update_weight_disk_dir,
-                "target_version": target_version,
-            },
+            {"target_version": target_version},
         )
 
     def update_weights_from_disk(

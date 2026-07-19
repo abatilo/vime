@@ -32,10 +32,7 @@ diff --git a/vllm/entrypoints/serve/dev/rlhf/api_router.py b/vllm/entrypoints/se
 index 310e4021e..5754ecc59 100644
 --- a/vllm/entrypoints/serve/dev/rlhf/api_router.py
 +++ b/vllm/entrypoints/serve/dev/rlhf/api_router.py
-@@ -1,6 +1,8 @@
- # SPDX-License-Identifier: Apache-2.0
- # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
- 
+@@ -4,3 +4,5 @@
 +import asyncio
  import json
 +import os
@@ -102,7 +99,7 @@ index 310e4021e..5754ecc59 100644
  @router.post("/update_weights")
  async def update_weights(raw_request: Request):
      try:
-@@ -157,6 +158,105 @@ async def finish_weight_update(raw_request: Request):
+@@ -157,6 +158,108 @@ async def finish_weight_update(raw_request: Request):
      await engine_client(raw_request).finish_weight_update()
      return JSONResponse(content={"message": "Weight update finished"})
 
@@ -149,7 +146,7 @@ index 310e4021e..5754ecc59 100644
 +
 +@router.post("/pull_weights")
 +async def pull_weights(raw_request: Request):
-+    """Materialize one published full checkpoint into the local disk path."""
++    """Materialize one published full checkpoint using server-local paths."""
 +    try:
 +        body = await raw_request.json()
 +    except json.JSONDecodeError as e:
@@ -159,7 +156,7 @@ index 310e4021e..5754ecc59 100644
 +            status_code=HTTPStatus.BAD_REQUEST.value,
 +            detail="Request body must be a JSON object",
 +        )
-+    required = ("local_checkpoint_dir", "source_dir", "target_version")
++    required = ("target_version",)
 +    missing = [name for name in required if name not in body]
 +    if missing:
 +        raise HTTPException(
@@ -183,15 +180,18 @@ index 310e4021e..5754ecc59 100644
 +            },
 +            status_code=HTTPStatus.SERVICE_UNAVAILABLE.value,
 +        )
++    local_checkpoint_dir = body.get("local_checkpoint_dir", expected_local_checkpoint_dir)
++    source_dir = body.get("source_dir", expected_source_dir)
 +    try:
 +        result = await asyncio.to_thread(
 +            materialize_checkpoint,
-+            local_checkpoint_dir=body["local_checkpoint_dir"],
-+            source_dir=body["source_dir"],
++            local_checkpoint_dir=local_checkpoint_dir,
++            source_dir=source_dir,
 +            target_version=body["target_version"],
 +            expected_local_checkpoint_dir=expected_local_checkpoint_dir,
 +            expected_source_dir=expected_source_dir,
 +        )
++        result["local_checkpoint_dir"] = expected_local_checkpoint_dir
 +        return JSONResponse(content=result, status_code=HTTPStatus.OK.value)
 +    except CheckpointReceiveError as err:
 +        return JSONResponse(
