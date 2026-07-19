@@ -32,12 +32,13 @@ diff --git a/vllm/entrypoints/serve/dev/rlhf/api_router.py b/vllm/entrypoints/se
 index 310e4021e..5754ecc59 100644
 --- a/vllm/entrypoints/serve/dev/rlhf/api_router.py
 +++ b/vllm/entrypoints/serve/dev/rlhf/api_router.py
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,8 @@
  # SPDX-License-Identifier: Apache-2.0
  # SPDX-FileCopyrightText: Copyright contributors to the vLLM project
  
 +import asyncio
  import json
++import os
  from http import HTTPStatus
  from typing import Annotated
 @@ -91,6 +91,47 @@ async def resume_generation(raw_request: Request) -> JSONResponse:
@@ -101,7 +102,7 @@ index 310e4021e..5754ecc59 100644
  @router.post("/update_weights")
  async def update_weights(raw_request: Request):
      try:
-@@ -157,6 +158,90 @@ async def finish_weight_update(raw_request: Request):
+@@ -157,6 +158,105 @@ async def finish_weight_update(raw_request: Request):
      await engine_client(raw_request).finish_weight_update()
      return JSONResponse(content={"message": "Weight update finished"})
 
@@ -169,12 +170,27 @@ index 310e4021e..5754ecc59 100644
 +        CheckpointReceiveError,
 +        materialize_checkpoint,
 +    )
++    expected_local_checkpoint_dir = os.environ.get("VIME_WEIGHT_LOCAL_CHECKPOINT_DIR")
++    expected_source_dir = os.environ.get("VIME_WEIGHT_SOURCE_DIR")
++    if not expected_local_checkpoint_dir or not expected_source_dir:
++        return JSONResponse(
++            content={
++                "success": False,
++                "error": (
++                    "pull_weights requires VIME_WEIGHT_LOCAL_CHECKPOINT_DIR and "
++                    "VIME_WEIGHT_SOURCE_DIR to be configured on the vLLM server"
++                ),
++            },
++            status_code=HTTPStatus.SERVICE_UNAVAILABLE.value,
++        )
 +    try:
 +        result = await asyncio.to_thread(
 +            materialize_checkpoint,
 +            local_checkpoint_dir=body["local_checkpoint_dir"],
 +            source_dir=body["source_dir"],
 +            target_version=body["target_version"],
++            expected_local_checkpoint_dir=expected_local_checkpoint_dir,
++            expected_source_dir=expected_source_dir,
 +        )
 +        return JSONResponse(content=result, status_code=HTTPStatus.OK.value)
 +    except CheckpointReceiveError as err:

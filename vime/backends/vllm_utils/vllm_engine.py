@@ -5,6 +5,7 @@ import logging
 import multiprocessing
 import os
 import time
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
@@ -64,6 +65,13 @@ def _build_subprocess_env(server_args_dict: dict[str, Any]) -> dict[str, str]:
     # ROCm: keep HIP visibility in sync with CUDA (no-op on CUDA).
     env["HIP_VISIBLE_DEVICES"] = server_args_dict["_visible_devices"]
     env.setdefault("VLLM_SERVER_DEV_MODE", "1")
+    local_checkpoint_dir = getattr(args, "update_weight_local_checkpoint_dir", None)
+    if local_checkpoint_dir:
+        source_dir = getattr(args, "update_weight_disk_dir", None)
+        if not source_dir:
+            raise ValueError("update_weight_local_checkpoint_dir requires update_weight_disk_dir")
+        env["VIME_WEIGHT_LOCAL_CHECKPOINT_DIR"] = str(Path(local_checkpoint_dir).expanduser())
+        env["VIME_WEIGHT_SOURCE_DIR"] = str(Path(source_dir).expanduser())
     if getattr(args, "vllm_enable_deterministic_inference", False):
         env["VLLM_BATCH_INVARIANT"] = "1"
     if getattr(args, "colocate", False):
@@ -82,6 +90,18 @@ def _build_subprocess_env(server_args_dict: dict[str, Any]) -> dict[str, str]:
         env["VLLM_NIXL_SIDE_CHANNEL_PORT"] = str(server_args_dict["_disaggregation_bootstrap_port"])
 
     return env
+
+
+def _validated_collective_rpc_response(response: requests.Response) -> dict[str, Any]:
+    try:
+        result = response.json()
+    except ValueError as exc:
+        raise RuntimeError("vLLM collective_rpc returned a non-JSON success response") from exc
+    if not isinstance(result, dict) or not isinstance(result.get("results"), list) or not result["results"]:
+        raise RuntimeError(f"vLLM collective_rpc returned an invalid result: {result!r}")
+    if any(isinstance(rank_result, dict) and rank_result.get("success") is False for rank_result in result["results"]):
+        raise RuntimeError(f"vLLM collective_rpc reported a rank failure: {result!r}")
+    return result
 
 
 def _run_vllm_server(kwargs: dict, env: dict) -> None:
@@ -386,18 +406,28 @@ class VLLMEngine(RayActor):
         del load_format
         if self.node_rank != 0:
             return
-        response = requests.post(
-            f"http://{self.server_host}:{self.server_port}/collective_rpc",
-            json={"method": "reload_weights", "kwargs": {"weights_path": model_path, "is_checkpoint_format": True}},
-        )
         try:
+            response = requests.post(
+                f"http://{self.server_host}:{self.server_port}/collective_rpc",
+                json={
+                    "method": "reload_weights",
+                    "kwargs": {"weights_path": model_path, "is_checkpoint_format": True},
+                },
+            )
             response.raise_for_status()
+            result = _validated_collective_rpc_response(response)
         except requests.exceptions.HTTPError as e:
             e.add_note(f"{response.text=}")
+            self._weight_version = None
+            raise
+        except Exception:
+            # A request may have reached only some worker ranks. Preserve no
+            # version claim until a complete retry succeeds.
+            self._weight_version = None
             raise
         if weight_version is not None:
             self._weight_version = str(weight_version)
-        return response.json()
+        return result
 
     def init_weights_update_group(self, master_address, master_port, rank_offset, world_size, group_name, backend):
         del group_name, backend
