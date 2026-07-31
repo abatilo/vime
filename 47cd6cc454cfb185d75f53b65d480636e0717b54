@@ -1,0 +1,55 @@
+## Conversation
+The user asked for the smallest end-to-end proof of disk delta synchronization on top of VIME pull request 360. The user requires frequent incremental commits, a verbose git note on every commit, and a family of harsh but fair critic agents after every commit.
+
+After commit cae8805e, four critic agents reviewed the exact clean commit. One critic reproduced a correctness defect in both directions when a publication directory changed formats without changing its version. A delta at version 2 could be replaced by a full checkpoint at version 2. A full checkpoint at version 1 could cause a different delta at version 1 to return already_applied without applying its content. Two other critics independently described the same ambiguity. The user asked for functional correctness while keeping the proof minimal, so this commit fixes only that reproduced same-version ambiguity.
+
+## Actions
+1. Waited for all four critic agents to finish and closed them before editing the shared worktree.
+2. Read checkpoint_receiver.py around pull_checkpoint, its marker helpers, and the delta apply path.
+3. Kept the existing single marker file and added publication_kind to its JSON object. The allowed values are seed, full, and delta.
+4. Changed the marker reader to return the explicit state object instead of only its version.
+5. Classified the incoming version directory as full or delta before same-version dispatch.
+6. Added one conflict check that rejects a same-version transition between full and delta publication kinds.
+7. Preserved full-to-full handling through materialize_checkpoint so the existing manifest hash still detects changed same-version full content.
+8. Preserved delta-to-delta idempotence through the existing already_applied result.
+9. Wrote publication_kind=seed during the version-zero base copy, publication_kind=full after successful full materialization, and publication_kind=delta after successful delta application.
+10. Ran python -m py_compile on checkpoint_receiver.py successfully.
+11. Ran ruff check on checkpoint_receiver.py successfully. Ruff printed: All checks passed!
+12. Ran PYTHONPATH=. pytest -q tests/utils/test_checkpoint_receiver.py. All 10 existing receiver tests passed.
+13. Ran a temporary real Safetensors probe with overwrite encoding, zstd compression, and adler32 checksums. It published full version 1, replaced that source directory with delta version 1, and verified CheckpointConflictError. It then seeded another destination, applied delta version 1, replaced that source directory with full version 1, and verified CheckpointConflictError. The exact output was: same_version_cross_format_conflicts=passed.
+14. Ran git diff --check and git diff --cached --check before committing.
+
+## Errors & Mistakes
+The prior marker schema stored only version. That design was insufficient because it could not distinguish which publication format produced the active version. The defect was not caught by the existing receiver tests because they exercise materialize_checkpoint, not the combined pull_checkpoint dispatcher.
+
+No command or test failed while implementing this correction.
+
+## Dead Ends
+1. Hashing every same-version delta publication was rejected. The VIME publisher treats version directories as immutable, and content identity for same-format delta retries is outside this proof.
+2. Replacing the full checkpoint manifest and delta marker with a new unified transactional manifest was rejected. That would expand the proof into crash recovery and production transaction design.
+3. Inferring the active format from .vime_checkpoint_manifest.json was rejected. Delta application intentionally leaves the original full manifest in place, and its file hashes become stale after in-place byte updates.
+4. Fixing the lock boundary across pull and vLLM reload was deferred. The controlled proof has one sequential coordinator and does not start the next update before all reload requests complete.
+5. Adding unit tests was intentionally skipped because the user explicitly prioritized an end-to-end proof and said unit tests were not needed.
+
+## Hints for Future Agents
+1. The order in pull_checkpoint remains significant: reset version zero, read active state, reject stale versions, classify the incoming publication, reject same-version cross-format changes, then dispatch full or delta behavior.
+2. A full same-version retry must still call materialize_checkpoint. Do not move the generic same-version return above full dispatch.
+3. A delta same-version retry assumes the published version directory is immutable.
+4. The publication_kind field is receiver-local state. It is not part of the trainer's published delta index.
+5. Old .vime_delta_state.json files without publication_kind are intentionally rejected as malformed. This branch has not been deployed, so no migration is needed for the proof.
+6. The controlled proof remains single-host, single-writer, sequential, and happy-path only. A reload failure invalidates the run.
+7. The remote ARM64 image build for cae8805e was already compiling while this commit was made. Build the final proof image from this new commit after that build populates the remote cache.
+
+## Codebase Discoveries
+1. The full checkpoint marker cannot reliably identify the active publication format after a delta because delta application mutates Safetensors bytes without updating the full manifest.
+2. Publication format is the minimum additional state needed to preserve same-version conflict semantics across the combined full and delta dispatcher.
+3. Full-to-full conflict detection remains stronger than delta-to-delta detection because full publications have an existing content manifest.
+4. The planned one-pod proof is safe only because VIME serializes training updates and waits for all engine reload requests before producing the next update.
+
+## Open Questions
+1. A process crash between full directory replacement and delta-state marker creation is not recoverable without reseeding.
+2. The filesystem lock ends before vLLM reload begins. Production mixed-writer use needs a transaction that covers both disk update and serving reload.
+3. A failed reload can leave generation paused in the delta-specific orchestration path.
+4. The delta-specific orchestration reloads the trainer-configured path instead of each path returned by pull_weights. This does not affect the VIME-launched single-pod proof because both paths are identical.
+5. Version zero remains an unconditional reset and has no stream identity.
+6. Malformed checksum and base-version metadata can escape as HTTP 500 instead of a normalized receiver error.
