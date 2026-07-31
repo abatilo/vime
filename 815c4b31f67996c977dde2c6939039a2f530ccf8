@@ -1,0 +1,69 @@
+## Conversation
+The user asked for the smallest functional end-to-end delta synchronization proof on top of VIME pull request 360. The user requires incremental commits, an extremely verbose git note on every commit, and a family of harsh but fair critic agents after every commit.
+
+Commit 47cd6cc4 added an explicit publication kind to reject same-version transitions between full and delta formats. The required four-agent review found that same-version delta-to-delta retries still trusted only version and kind. A critic replaced a valid delta publication with different valid Safetensors under the same version. pull_checkpoint returned already_applied while the local checkpoint retained the first publication. Another critic reproduced the same defect and recommended a publication digest. The simplicity critic also found that the seed publication kind could be represented as full, removing one state value.
+
+The user prioritizes a correct straight-line proof with minimal code. This commit adds only the delta publication identity needed for retry conflict checks and applies the requested two-kind simplification.
+
+## Actions
+1. Waited for all four critics of 47cd6cc4 to return and closed them before editing the shared worktree.
+2. Read the existing full checkpoint manifest helpers and reused _manifest_files plus _manifest_hash instead of adding a second hashing implementation.
+3. Computed one SHA-256 identity over every file in a delta version directory after the directory was classified as a delta.
+4. Stored that identity as publication_sha256 in .vime_delta_state.json after a successful delta apply.
+5. On a same-version delta retry, recomputed publication_sha256 and returned already_applied only when it matched the stored identity.
+6. Raised CheckpointConflictError when a same-version delta publication has different bytes, file names, or metadata.
+7. Stored the existing full manifest SHA-256 in the same state field after a successful full materialization.
+8. Stored the base checkpoint manifest SHA-256 during version-zero seeding.
+9. Collapsed publication_kind from seed, full, and delta to only full and delta. The base seed is a full checkpoint representation, and version zero dispatches before same-version conflict handling.
+10. Ran python -m py_compile on checkpoint_receiver.py successfully.
+11. Ran ruff check on checkpoint_receiver.py successfully. Ruff printed: All checks passed!
+12. Ran PYTHONPATH=. pytest -q tests/utils/test_checkpoint_receiver.py. All 10 existing receiver tests passed.
+13. Ran a temporary real Safetensors probe using overwrite encoding, zstd compression, and adler32 tensor checksums.
+14. The probe seeded a base, applied delta version 1, and verified an unchanged retry returned already_applied.
+15. The probe replaced delta version 1 with different valid content and verified CheckpointConflictError.
+16. The probe replaced delta version 1 with metadata claiming version 2 and verified CheckpointConflictError.
+17. The probe replaced delta version 1 with a full publication and verified CheckpointConflictError.
+18. The probe activated full version 1 in a second destination, replaced the source with delta version 1, and verified CheckpointConflictError.
+19. The probe verified that the active marker records publication_kind=delta and a 64-character publication_sha256. Its exact output was: same_version_publication_identity=passed.
+20. Ran git diff --check and git diff --cached --check before committing.
+21. Kept the capped remote ARM64 build running from the previous clean commit so it can populate every expensive dependency layer before the final source-only rebuild.
+
+## Errors & Mistakes
+The previous commit fixed cross-format identity but still assumed same-format delta publication directories were immutable. The VIME trainer follows that invariant during normal sequential operation, but the receiver returned false success if the source directory was replaced. The critic family exposed this gap with a real Safetensors reproduction.
+
+No command or test failed while implementing this correction.
+
+The shared BuildKit daemon restarted twice during earlier image builds with exit code 137. Both failed builds used the Dockerfile defaults of 64 parallel FlashAttention 2 jobs and 96 parallel FlashAttention 3 jobs. The current build streams a Dockerfile with every native build pool capped at 16. This build issue did not change repository source in this commit.
+
+## Dead Ends
+1. Reapplying a repeated overwrite delta was rejected. Overwrite is idempotent, but a changed valid publication would silently mutate the active checkpoint under the same version.
+2. Hashing only the delta index was rejected. Tensor checksums live in Safetensors headers, and changed compressed payloads can leave the index unchanged.
+3. Adding a new delta-specific manifest implementation was rejected. Existing full checkpoint helpers already produce a canonical file-content identity.
+4. Keeping a distinct seed publication kind was rejected as unnecessary. Version zero is already a separate dispatch case.
+5. Atomic recovery from a crash between full materialization and state writing remains deferred. Solving it would require expanding the full materialization transaction or a unified marker design.
+6. Unit tests remain intentionally unchanged because the user explicitly said unit tests were not needed and prioritized the live proof.
+
+## Hints for Future Agents
+1. publication_sha256 identifies the immutable on-disk publication, not the resulting local checkpoint.
+2. Delta retry validation hashes the compressed delta files and index. This can add disk reads, but repeated pulls on one host should use the page cache.
+3. Full retry conflict handling must still flow through materialize_checkpoint because that function validates both source identity and local checkpoint integrity.
+4. The two legal publication kinds are full and delta. Version-zero base copies use full.
+5. The state schema remains intentionally migration-free because this branch has not been deployed. Reset with target_version=0 before testing an image built from an older branch commit.
+6. The controlled proof remains one pod, one publisher, one shared host-local checkpoint, and sequential updates.
+7. The final image must be rebuilt from this commit. The source COPY layer is near the end of docker/Dockerfile, so the in-progress capped build should make the rebuild inexpensive if BuildKit remains alive.
+
+## Codebase Discoveries
+1. _manifest_files hashes every regular file and rejects symlinks, so it provides a complete immutable identity for a delta version directory without new code.
+2. A same-version delta retry can validate source identity without decoding or touching the local model weights.
+3. The seed checkpoint already has a full file manifest in _seed_checkpoint, so its state identity does not require another filesystem pass.
+4. Full materialization returns manifest_sha256, which lets pull_checkpoint write unified publication state without recomputing the full source manifest.
+5. The three vLLM engines in the planned proof share one local checkpoint. The first pull applies the delta, and later pulls validate the same publication digest before returning already_applied.
+
+## Open Questions
+1. Full materialization and receiver-state writing are separate operations. A process crash between them can require a version-zero reset.
+2. The filesystem lock does not cover the later vLLM reload. Production mixed-writer use needs a larger transaction boundary.
+3. A failed reload can leave generation paused in the delta-specific orchestration path.
+4. The delta-specific orchestration uses the trainer-configured local path instead of each path returned by pull_weights. The paths are identical in the planned VIME-launched pod.
+5. Version zero is an unconditional reset without a stream identity.
+6. The current publisher advances its version and CPU snapshot before every engine confirms reload.
+7. The publication digest adds file hashing to repeated pulls. Larger-model measurements should report this receiver cost separately from GPU reload time.
