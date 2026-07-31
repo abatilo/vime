@@ -1,0 +1,47 @@
+## Conversation
+The user requires a smallest-change delta synchronization proof and a family of harsh but fair critic agents after every commit. Four critics reviewed commit 979a6b2a while its ARM64 image build was running. The simplicity critic found that routing both full and delta pulls through pull_checkpoint had weakened PR #360's existing full-checkpoint conflict detection.
+
+This commit corrects only that regression. It does not change the delta happy path.
+
+## Actions
+1. Collected four reviews of 979a6b2a covering clean-path topology, simplicity, pinned-vLLM compatibility, and live-proof design.
+2. Moved publication inspection before delta-marker inspection for every version above zero.
+3. When a version directory is a full checkpoint, returned materialize_checkpoint directly.
+4. Removed the full branch's .vime_delta_state.json write. Full pulls now use only .vime_checkpoint_manifest.json and preserve their existing manifest conflict checks.
+5. Kept the delta marker, ordering checks, overwrite apply, rollback journal, and single-host endpoint unchanged.
+6. Kept PR #360's expected-path utility API because deleting it was unrelated to the delta proof.
+7. Ran a temporary full Safetensors conflict probe. It materialized version 1, replaced the source publication with different tensor bytes under the same version, and confirmed the repeated pull raised CheckpointConflictError. The exact successful output was: full_publication_conflict=passed.
+8. Ran python -m py_compile on checkpoint_receiver.py successfully.
+9. Ran ruff check on checkpoint_receiver.py successfully. The exact output was: All checks passed!
+10. Ran PYTHONPATH=. pytest -q tests/utils/test_checkpoint_receiver.py. All 10 tests passed in 0.14 seconds.
+11. Ran git diff --check successfully.
+
+## Errors & Mistakes
+The first apply_patch call returned without an error, but the intended change was not present when the source was inspected. I incorrectly stated that the source verification had completed before checking the actual diff.
+
+The first full-publication conflict probe then failed with: AssertionError: changed full publication was accepted. Debug output showed the second pull returned {'success': True, 'status': 'already_applied', 'version': 1}, proving that the old delta-marker-first code was still active.
+
+I reapplied the patch and immediately inspected git diff plus the exact function body. The second probe passed with full_publication_conflict=passed. This was an editing-verification mistake, not a design failure in the final diff.
+
+## Dead Ends
+1. Considered making pull_checkpoint delta-only. Rejected because /pull_weights is also PR #360's full disk synchronization route and must remain available for the later comparison baseline.
+2. Considered deleting the expected-path API and related tests. Rejected as unrelated cleanup from the inherited PR #360 implementation.
+3. Considered rejecting external rollout engines. Deferred because an external server can supply the three required environment variables, and the current live proof uses internal engines anyway.
+4. Considered strict integer-only internal parsers and mechanical lock simplifications. Deferred because they do not affect the live proof.
+
+## Hints for Future Agents
+1. Full version directories have no delta metadata. They must bypass .vime_delta_state.json and use materialize_checkpoint's full manifest marker.
+2. Delta version directories have all five delta metadata fields and continue through the overwrite receiver.
+3. Do not mix direct full materialization and delta writing concurrently against one destination. Their lock domains remain different.
+4. The ARM64 build currently in progress uses the prior 979a6b2a source. Rebuild with this commit after the heavy layers populate the cache.
+5. The planned live command must use two rollouts, learning rate 1e-4, overwrite encoding, pipeline parallelism 1, and child directories below the /scratch mount.
+
+## Codebase Discoveries
+1. materialize_checkpoint already rejects a reused version when its source manifest changes. The regression came only from returning early on the separate delta marker.
+2. The existing full and delta marker formats serve different integrity models and should not represent the same full pull.
+3. Three independent one-GPU rollout engines are valid for the planned single-pod proof. Their API processes share the same host-local files, and each vLLM reload is collective within its one worker.
+
+## Open Questions
+1. The replacement image for this commit still needs to build and push.
+2. The live endpoint, conversion, non-empty version 1 delta, three reloads, and second rollout remain unverified.
+3. Publisher retry state, crash journaling, resume-on-failure, multi-host fanout, and full GPU reload cost remain production limitations.
