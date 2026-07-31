@@ -1,0 +1,64 @@
+## Conversation
+The user asked for a smallest-change, end-to-end VIME and vLLM disk delta synchronization proof on inference-dev-eu-n-04a. The user required frequent incremental commits and a family of harsh but fair critic agents after every commit. Commit 7c71e6af added the first overwrite-delta receiver. Four critic agents then reviewed that exact commit for correctness, simplicity, distributed failure behavior, and compatibility.
+
+This commit applies the critic findings that are necessary for a reliable single-host proof. It intentionally does not add a general multi-host transaction protocol, missed-version catch-up, XOR decoding, or a full checkpoint staging copy per delta. Those changes would expand the proof beyond its current one-host scope or remove the expected delta speed advantage.
+
+## Actions
+1. Collected four independent reviews of commit 7c71e6af. The reviewers reproduced reset, path-alias, malformed-index, and partial-apply failures with temporary Safetensors fixtures.
+2. Moved target_version=0 handling before ordinary version checks. A new training run can now reset a reused local checkpoint from version 1 or later.
+3. Made seed creation atomic with its delta version marker. The marker is written into the staging directory before the directory replacement.
+4. Rejected equal, ancestor, and descendant overlap between local_checkpoint_dir and both base_checkpoint_dir and source_dir. This prevents a pull from mutating the immutable base or replacing the publication root.
+5. Changed delta index detection to fail closed when any delta metadata field is present but the complete delta metadata set is absent.
+6. Replaced the handwritten Safetensors header parser with safetensors.safe_open. This removed duplicated file-format parsing while preserving server-owned path checks and checksum verification.
+7. Split delta processing into validation and mutation phases. Every compressed payload now decodes and validates before any local checkpoint byte changes.
+8. Saved only the original bytes at changed positions. If a checksum or later apply step fails, the receiver restores those bytes in reverse order and flushes the mappings before it raises the error.
+9. Kept the cross-process flock, ordered base_version check, separate delta marker, overwrite-only encoding, and atomic staged base replacement.
+10. Ran python -m py_compile on checkpoint_receiver.py, vllm_engine.py, and arguments.py successfully.
+11. Ran ruff check on those files successfully. The exact output was: All checks passed!
+12. Ran PYTHONPATH=. pytest -q tests/utils/test_checkpoint_receiver.py. All 10 existing full-checkpoint receiver tests passed in 0.17 seconds.
+13. Ran a real Safetensors overwrite-delta smoke with two float32 tensors. The smoke seeded version 0, applied version 1, reset version 1 back to version 0, forced a checksum failure on the second tensor, verified rollback of the first tensor, verified the marker remained version 0, and verified an overlapping base path was rejected.
+14. The exact successful smoke summary was: {'seeded': {'success': True, 'status': 'seeded', 'version': 0}, 'applied': {'success': True, 'status': 'applied_delta', 'version': 1}, 'reset': {'success': True, 'status': 'seeded', 'version': 0}, 'rollback': 'passed', 'path_guard': 'passed'}.
+15. Ran git diff --check successfully before staging this commit.
+
+## Errors & Mistakes
+The original receiver commit handled current-version equality and stale-version rejection before target_version=0. A reused local checkpoint at version 1 therefore rejected the next run's explicit version 0 reset. A critic reproduced the exact error: StaleCheckpointError: stale checkpoint version 0; active version is 1.
+
+The original receiver allowed local_checkpoint_dir to equal base_checkpoint_dir. A critic proved that version 1 then changed the original base tensor from 1.0 to 9.0. Another reproduction showed that local_checkpoint_dir equal to source_dir caused the seed operation to replace the publication root and delete a sentinel file.
+
+The original receiver mutated tensors as it decoded them. A valid first tensor followed by a bad second tensor left a hybrid checkpoint under the old marker. This commit corrects that controlled-failure case with prevalidation and changed-byte rollback.
+
+A Kubernetes inspection command used python inside the stock vLLM reservation container. The image exposes python3 but not python. The exact relevant error was: exec: "python": executable file not found in $PATH. Retrying with python3 succeeded. This environment mistake did not affect source verification.
+
+## Dead Ends
+1. Considered copying the complete local checkpoint into a staging directory for every delta and atomically replacing it. Rejected this for the proof because a full model copy would dominate the update and defeat the intended delta-speed measurement. Changed-byte rollback protects ordinary exceptions without that cost.
+2. Considered adding crash-consistent journaling and directory fsync operations. Deferred because the current proof runs one controlled pod on one host. The remaining process-crash window is recorded below.
+3. Considered storing and revalidating every local tensor checksum on repeated same-version pulls. Deferred because it would hash the full model on every no-op pull and is not required for the clean sequential proof.
+4. Considered implementing multi-host fanout and fleet-wide commit state now. Deferred because argument validation restricts each rollout engine to one host for this proof.
+5. Considered implementing missed-version catch-up. Deferred because the trainer performs version 0 followed by each adjacent update in the same run.
+6. Considered accepting Hugging Face cache symlinks. Deferred because the live model was downloaded with hf download --local-dir and contains real files.
+7. Considered changing the tied-embedding converter before a failure was observed. Deferred under the simplicity-first rule. The downloaded Qwen3.5-0.8B model has tie_word_embeddings=true, so the live run must check for an impossible lm_head.weight delta.
+
+## Hints for Future Agents
+1. target_version=0 is an explicit reset. It always recopies the trusted base, even when the local marker is already 0. Multiple rollout engines on one host can therefore serialize multiple startup copies through the flock.
+2. The receiver rejects any overlap between the local checkpoint path and the base or publication paths. Configure three disjoint directories.
+3. The rollback stores only changed bytes, not complete tensors. Its memory use is proportional to the overwrite payload before compression.
+4. The validation phase holds decoded overwrite payloads for all changed tensors before mutation. Its memory use is proportional to the uncompressed delta.
+5. A normal Python exception during apply restores previously changed bytes. A process kill or node failure between mmap writes and marker replacement can still leave an unmarked hybrid checkpoint. Reset with target_version=0 before reusing that directory.
+6. Only delta_encoding=overwrite and compression_format=zstd are accepted.
+7. The endpoint and argument wiring are present as separate unstaged changes after this commit. Do not mistake this receiver-only commit for an end-to-end result.
+8. The four-GPU reservation pod default/vime-delta-poc-reserve is running on node s3prn9j4. It mounts host path /mnt/local/vime-delta-poc at /scratch.
+9. Qwen/Qwen3.5-0.8B is downloaded as real files at /mnt/local/vime-delta-poc/models/Qwen3.5-0.8B on s3prn9j4. The directory occupies about 1.7 GB.
+
+## Codebase Discoveries
+1. The delta Safetensors files are valid ordinary Safetensors files whose uint8 tensors contain zstd-compressed overwrite payloads. safetensors.safe_open can therefore validate and retrieve each payload without manual header parsing.
+2. The Safetensors file metadata maps each changed tensor name to its expected checksum after application.
+3. The trainer writes version and base_version as zero-padded strings. int conversion preserves the adjacent-version check.
+4. The trainer advances its CPU snapshot during encoding, before pull and reload confirmation. A failed fleet update can therefore leave publisher and receiver state apart. This remains an explicit proof-of-concept limitation.
+5. Qwen3.5-0.8B uses Qwen3_5ForConditionalGeneration and tie_word_embeddings=true.
+
+## Open Questions
+1. The vLLM /pull_weights endpoint and VIME argument guard still need their own commit and live proof.
+2. The live Qwen3.5 run must determine whether the raw converter publishes lm_head.weight although the base checkpoint omits it.
+3. Multi-host fanout, missed-version catch-up, immutable publication conflict detection, and a publisher pending-commit protocol remain future hardening work.
+4. Process-crash durability during an in-place delta remains incomplete. An explicit version 0 reset is the recovery path for this proof.
+5. Actual vLLM reload, post-reload output, timing, image build, and Kubernetes end-to-end execution remain unverified.
