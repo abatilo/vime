@@ -1,0 +1,63 @@
+## Conversation
+The user asked for a smallest-change, end-to-end proof of concept for VIME/vLLM disk delta synchronization. The implementation must build and run on inference-dev-eu-n-04a, use the k3-k8s ARM64 BuildKit builder and the private CWCR registry, and remain on a new local branch for later review. The user explicitly prioritized a straight-line proof over unit-test coverage, documentation, or polish. The user also requested frequent incremental commits and a family of harsh but fair critic agents after every commit.
+
+This commit is the first incremental slice. It adds only the host-local receiver behavior. It does not yet expose the behavior through vLLM or remove VIME's delta-mode guard. The selected prototype supports only the idempotent overwrite encoding. XOR remains deferred until retry behavior is proven.
+
+## Actions
+1. Read the repo-explore and git-commit skills in full, including repo version-detection and cache-update references.
+2. Refreshed VIME PR #360 and created branch abatilo/delta-pull-weights-poc in worktree /Users/abatilo/worktrees/vime-delta-pull-weights-poc at upstream commit 952d859d8cdb480da58e7036a5497ee04b5a7832.
+3. Read git history with notes using git log --show-notes --oneline -20. No notes were attached to the inspected PR #360 commits.
+4. Read and blamed vime/backends/vllm_utils/checkpoint_receiver.py, docker/patch/latest/vllm.patch, and vime/backends/vllm_utils/vllm_engine.py before editing.
+5. Inspected Slime's engine-side disk receiver in /Users/abatilo/work/slime/docker/patch/latest/sglang-pull_weights.patch and VIME's closed PR #278. The Slime receiver established the on-disk metadata contract used by the existing trainer implementation.
+6. Added pull_checkpoint to vime/backends/vllm_utils/checkpoint_receiver.py. It accepts seed version 0, copies the trusted base checkpoint into a host-local directory, detects full versus delta publications, and applies one sequential overwrite delta.
+7. Added a sibling filesystem flock so multiple vLLM ranks on one host can call the receiver without applying the same delta concurrently.
+8. Added a separate .vime_delta_state.json marker. The existing full-checkpoint manifest cannot represent an in-place modified checkpoint because its original file hashes become stale after a delta.
+9. Reused vime.utils.disk_delta._tensor_locations and checksum. The receiver parses Safetensors headers, decompresses zstd payloads, applies absolute changed-byte values through mmap, checks bounds, verifies each resulting tensor checksum, flushes mapped files, and records the version only after every tensor succeeds.
+10. Ran python -m py_compile vime/backends/vllm_utils/checkpoint_receiver.py successfully.
+11. Ran ruff check vime/backends/vllm_utils/checkpoint_receiver.py successfully with output: All checks passed!
+12. Ran a temporary real-Safetensors smoke program. It created a float32 base tensor, changed three values, encoded changed bytes with overwrite_encode, compressed the payload with zstd, seeded version 0, applied version 1, repeated version 1, and loaded the resulting Safetensors file. The exact final status output was: {'seeded': {'success': True, 'status': 'seeded', 'version': 0}, 'applied': {'success': True, 'status': 'applied_delta', 'version': 1}, 'repeated': {'success': True, 'status': 'already_applied', 'version': 1}}.
+13. Ran git diff --check successfully.
+14. Ran the existing full receiver tests with PYTHONPATH=. and received 10 passed in 0.12s.
+
+## Errors & Mistakes
+The first pytest invocation omitted PYTHONPATH=. and failed during collection. The exact important output was:
+
+ModuleNotFoundError: No module named 'vime'
+ERROR tests/utils/test_checkpoint_receiver.py
+collected 0 items / 1 error
+
+This was an invocation/environment mistake, not a code failure. Re-running as PYTHONPATH=. pytest -q tests/utils/test_checkpoint_receiver.py collected 10 tests and all 10 passed.
+
+No implementation retry was required for the manual overwrite-delta smoke test.
+
+## Dead Ends
+1. Considered porting closed VIME PR #278. Rejected it for this slice because it adds a separate distributed sparse-delta transport and roughly 1,500 lines of scope. The existing PR #360 branch already contains a disk-delta publisher whose wire format matches Slime's receiver.
+2. Considered implementing XOR and overwrite together. Deferred XOR because a partially applied XOR is not safely retryable without per-tensor transaction state. Overwrite converges after retries and is sufficient for the proof of concept.
+3. Considered applying the delta only in the vLLM API process. Deferred endpoint wiring because multi-rank and multi-host correctness requires vLLM collective worker execution. The next commit will add that thin fanout layer.
+4. Considered modifying the existing .vime_checkpoint_manifest.json after each delta. Rejected it because the stored full-file hashes become invalid after an in-place update. A separate version marker is simpler.
+
+## Hints for Future Agents
+1. This commit is intentionally not wired. pull_checkpoint is currently uncalled by the vLLM endpoint. Do not interpret successful local smoke output as an end-to-end server result.
+2. Only delta_encoding=overwrite and compression_format=zstd are accepted. Run VIME with --update-weight-delta-encoding overwrite.
+3. Version 0 is the engine's original model checkpoint. base_checkpoint_dir and local_checkpoint_dir should be distinct so the receiver does not mutate the immutable model download.
+4. The lock file is a sibling of local_checkpoint_dir. Keeping it outside the destination is necessary because full checkpoint materialization atomically replaces the destination directory.
+5. The receiver imports the existing private helper vime.utils.disk_delta._tensor_locations to avoid duplicating Safetensors offset parsing. If that helper changes, this receiver must change with it.
+6. A failed overwrite apply leaves the version marker at the prior version. Repeating the same delta is safe because every changed byte carries its absolute new value.
+7. source_dir must already exist, including during target_version=0. The existing trainer creates update_weight_disk_dir before it requests the seed pull.
+8. The strict base copy uses the existing checkpoint manifest implementation and rejects unsafe symlinks. Model downloads for the live test should use a real local directory, not a symlinked Hugging Face cache snapshot.
+9. Historical hotloading work found that a failed vLLM reload can leave an engine unhealthy. The eventual live proof must verify output or weights after reload and must not trust only the HTTP success response.
+
+## Codebase Discoveries
+1. The existing VIME disk-delta publisher in vime/backends/megatron_utils/update_weight/update_weight_from_disk_delta.py already emits the same self-describing format as Slime: version, base_version, delta_encoding, compression_format, checksum_format, a weight_map, and per-tensor checksums stored in each delta Safetensors header.
+2. VIME's current full checkpoint receiver already has strict source validation, manifest hashing, atomic directory replacement, and retry handling. The new delta path deliberately leaves that code unchanged.
+3. vLLM v0.25.1 already supports collective named worker methods and in-place reload_weights from a checkpoint path. No new weight loader is required.
+4. vLLM's worker_extension_cls can inject a VIME method into every worker for collective_rpc. This should provide the smallest host fanout in the next commit.
+5. The PR #360 Docker image already installs numpy, zstandard, xxhash, blake3, and Safetensors through VIME requirements.
+
+## Open Questions
+1. The vLLM endpoint and worker_extension_cls wiring remain to be implemented.
+2. VIME's argument validator still raises NotImplementedError for every delta invocation.
+3. The trainer advances its CPU snapshot before pull and reload succeed. This is acceptable for the first successful-path proof but must be revisited before failure-retry claims.
+4. The delta reload path does not yet guarantee continue_generation in a finally block.
+5. Multi-host fanout, actual vLLM reload, model-output verification, image build, Kubernetes deployment, and timing comparison remain unverified.
+6. The existing strict base manifest may encounter Hugging Face cache metadata or symlinks in some download layouts. The live model download must prove the selected layout works.
