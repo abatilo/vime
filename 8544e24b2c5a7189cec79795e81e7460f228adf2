@@ -91,3 +91,69 @@ The first git notes add invocation passed JSON-escaped text through a shell argu
 6. A reload failure can still leave generation paused.
 7. Full performance comparison against full checkpoint publication remains future work after the functional proof.
 8. Larger-model validation remains future work after this small-model proof succeeds.
+
+## Post-Commit Live Verification
+1. Spawned four harsh but fair critic agents after commit 8544e24b.
+2. All four critics approved the change for the constrained unquantized, single-host, sequential overwrite-delta proof.
+3. One critic independently reproduced a version 0 to version 1 to version 2 sequence with BF16 and F32 storage.
+4. One critic ran ten receiver tests and four applicable vLLM tests successfully.
+5. The runtime critic identified two broader limits. Quantized checkpoints can contain unsupported Safetensors dtypes. Large mismatched tensors can increase peak GPU memory during the cast.
+6. Kept both limits out of this proof because Qwen3.5 uses only BF16 and small F32 A_log and norm tensors.
+7. Copied the two committed files into the existing editable VIME installation in pod default/vime-delta-poc.
+8. Verified the pod imported /root/vime/vime/utils/disk_delta.py and contained the dtype return and cast.
+9. Preserved the second failed run as /scratch/evidence/delta-run-attempt2-mixed-dtype-failure.log.
+10. Ran attempt three with Qwen3.5-0.8B, four GB300 GPUs, three one-GPU vLLM engines, one one-GPU Megatron actor, disk transport, overwrite encoding, and two rollouts.
+11. Used --attention-backend unfused because the earlier flash backend attempt failed before delta publication on this environment.
+12. Version-zero base seeding completed in 9.8 seconds.
+13. All three version-zero /pull_weights requests returned HTTP 200.
+14. Rollout zero completed and wrote /scratch/evidence/rollout_0.pt.
+15. The first actor step produced grad_norm 0.10689174582255233.
+16. Delta version one published 271 tensors.
+17. Delta version one reported density 0.33115468538296217 and wire size 1839127972 bytes.
+18. Version-one publication, receiver application, pause, prefix-cache reset, vLLM in-place reload, collective RPC, and resume all completed.
+19. vLLM reported that reloading and processing weights took about 0.74 seconds on each deduplicated engine log.
+20. Rollout one generated after the version-one reload and wrote /scratch/evidence/rollout_1.pt.
+21. The second actor step produced grad_norm 0.12362791431360162.
+22. Delta version two published 257 tensors.
+23. Delta version two reported density 0.2873 and wire size 1604154090 bytes.
+24. Version-two publication, receiver application, pause, prefix-cache reset, in-place reload, collective RPC, and resume completed.
+25. The Ray job raysubmit_kRWyTtcqSdLkAqQw exited successfully.
+26. The complete successful log is /scratch/evidence/delta-run-attempt3-dtype.log.
+27. The local receiver state ended at version 2 with publication_kind delta.
+28. The version-two publication digest is 9045351451e77521f548bd3345988eca5e0de7aba17ece5edcf1b3d8390df8ae.
+29. Independently recomputed the version-two publication digest and matched the receiver state.
+30. Independently verified all 257 version-two tensor checksums against the final local checkpoint.
+31. Opened the final local checkpoint through Safetensors and found all 488 tensors readable.
+32. Confirmed all 36 mixed-storage A_log and norm tensors remain F32 in the local Safetensors checkpoint.
+33. The immutable base shard retained SHA-256 04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696.
+34. The updated local shard has SHA-256 1ca6075c29271ea75d1586a1d68aa53162f2919e087f9f6864bb8c4a3186f7d1.
+35. The differing shard hashes confirm that the local checkpoint changed while the base remained unchanged.
+36. The successful log contains no Python traceback.
+37. The toy proof used a high learning rate and entropy-only gradients to force visible byte changes. Its deltas are dense and larger than the full checkpoint, so these numbers are not a performance claim.
+38. Started a full Dockerfile rebuild from 8544e24b, but the remote BuildKit cache missed the expensive FlashAttention 2 layer.
+39. Terminated that unnecessary full rebuild after it began recompiling FlashAttention.
+40. Built a minimal derivative image from the already verified 815c4b31 image digest and overlaid only the two files changed by 8544e24b.
+41. Pushed cw598e.registry.cwcr.cloud/dev/abatilo/vime-delta-poc:8544e24b.
+42. The immutable image digest is sha256:13a921347ded406727454e8c32760d847aae9b1ea16b5ca104c9c50b4546f0a0.
+43. Created pod default/vime-delta-image-verify-8544e24b on node s3prn9j4 from that immutable digest.
+44. The verification pod compiled both files successfully and exited with status Completed.
+45. The image disk_delta.py SHA-256 is 443906bcb26831a6db8f5e8a3c177227a235a50a3f67089c8e81ad4e48970a82.
+46. The image update_weight_from_disk_delta.py SHA-256 is 90fa7f1c5bfd5b09053bdcc6934838f80b6203f9de0ef38686851d78a53dc099.
+47. Both image file hashes exactly match the local worktree.
+48. Left the successful proof pod and the completed image verification pod available for review.
+49. Did not push the Git branch or git notes.
+
+## Post-Commit Errors & Mistakes
+The full Dockerfile rebuild did not reuse the expected dependency cache and began compiling 73 FlashAttention 2 translation units. Continuing that build was unnecessary because commit 8544e24b changes only two Python files. I terminated the local build client with SIGTERM and used a two-file derivative layer from the verified prior image.
+
+No source correction was required after the live attempt. Attempt three completed both trained updates without a traceback.
+
+## Post-Commit Remaining Limits
+1. This proof supports unquantized BF16, F16, and F32 Safetensors checkpoints.
+2. Quantized Safetensors dtypes remain unsupported in make_tensor_reader.
+3. A large gathered tensor whose base dtype differs can require a temporary GPU cast allocation.
+4. Multi-host engines remain intentionally rejected by argument validation.
+5. The publisher advances its snapshot before every engine confirms reload.
+6. A reload failure can still leave generation paused.
+7. The toy high-learning-rate deltas are denser than a realistic low-learning-rate update.
+8. Larger-model and full-versus-delta timing comparisons remain future work.
