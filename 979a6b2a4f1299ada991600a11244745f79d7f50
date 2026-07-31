@@ -1,0 +1,69 @@
+## Conversation
+The user asked for a straight-line, smallest-change, end-to-end proof of VIME and vLLM disk delta synchronization. The proof must run on inference-dev-eu-n-04a, use the k3-k8s ARM64 BuildKit builder, and publish a private development image to the registry available from the default namespace. The user prioritized a demonstrable implementation over unit tests, comments, broad architecture, or production polish. The user required frequent incremental commits and a new family of harsh but fair critics after every commit.
+
+This commit connects the receiver from commits 7c71e6af and d92f73f1 to the vLLM endpoint and replaces VIME's blanket delta-mode ban with a narrow single-host guard. It also applies two simplifications from the critic family that reviewed d92f73f1: rollback state is registered before mutation, and each delta tensor is decoded and applied immediately instead of retaining all replacement values in memory.
+
+## Actions
+1. Collected four reviews of d92f73f1 for correctness, simplicity, failure semantics, and publisher compatibility.
+2. Moved rollback journal insertion before NumPy assignment. A failure during assignment can now restore the current tensor.
+3. Combined delta decoding and application into one guarded loop. The receiver now retains only rollback positions and original bytes across tensors, not every decoded replacement value.
+4. Kept the full-checkpoint fallback in pull_checkpoint. PR #360 already uses /pull_weights for full disk synchronization, so making the route delta-only would regress the baseline needed for later full-versus-delta measurements.
+5. Changed the patched vLLM /pull_weights route from materialize_checkpoint to pull_checkpoint.
+6. Kept source, base, and local checkpoint paths owned by the server environment. The HTTP client supplies only target_version.
+7. Added VIME_WEIGHT_BASE_CHECKPOINT_DIR to each internally launched vLLM server. The value follows the server's resolved model argument, including a vLLM config override.
+8. Replaced the blanket NotImplementedError for update_weight_mode=delta with four explicit requirements: disk transport, a local checkpoint directory, overwrite encoding, and no rollout engine spanning more than one node.
+9. Updated the existing argument test that asserted delta mode was always disabled. The test now asserts that delta mode rejects non-disk transports.
+10. Applied docker/patch/latest/vllm.patch with git apply --check against vLLM v0.25.1 commit 752a3a504485790a2e8491cacbb35c137339ad34. The check succeeded.
+11. Ran a real two-tensor Safetensors smoke after the memory simplification. Version 0 seed, version 1 apply, version 0 reset, forced second-tensor checksum failure, first-tensor rollback, and marker preservation all passed. The exact summary was: sequential_apply_reset_and_rollback=passed.
+12. Ran python -m py_compile on checkpoint_receiver.py, vllm_engine.py, and arguments.py successfully.
+13. Ran ruff on all changed Python files successfully. The exact output was: All checks passed!
+14. Ran the focused argument, receiver, and vLLM engine tests. The result was 77 passed, 1 deselected, and 1 warning in 1.05 seconds.
+15. Ran git diff --check successfully.
+16. Confirmed the k3-k8s builder is running BuildKit v0.31.2 for linux/arm64.
+17. Confirmed default/cw598e-pull is a kubernetes.io/dockerconfigjson secret.
+18. Confirmed default/vime-delta-poc-reserve is running on s3prn9j4 with four GB300 GPUs and host path /mnt/local/vime-delta-poc.
+19. Downloaded Qwen/Qwen3.5-0.8B and zhuzilin/gsm8k to that host path. The model uses real files, has no Safetensors symlinks, and occupies about 1.7 GB. The dataset occupies about 3.9 MB.
+
+## Errors & Mistakes
+The existing test test_update_weight_delta_disabled failed after the intentional validator change. It expected NotImplementedError with the text unverified on vime. The implementation correctly raised ValueError with --update-weight-mode=delta requires --update-weight-transport=disk. The test was stale and was updated to assert the supported guard.
+
+The first complete test_vllm_engine.py run had one unrelated failure on the local Python 3.10 runtime. PR #360 calls HTTPError.add_note, which exists only in Python 3.11 and later. The exact relevant failure was: AttributeError: 'HTTPError' object has no attribute 'add_note'. The production image uses a newer Python. The focused suite therefore deselected only test_update_weights_from_disk_surfaces_http_error and ran the remaining 77 tests.
+
+A stock vLLM reservation-container check initially invoked python, but that image exposes python3. The exact error was: exec: "python": executable file not found in $PATH. Retrying with python3 succeeded.
+
+The first attempt to reserve node s5mng1k4 lost a scheduling race to jxiong-dev/nemotron-3-ultra-repro-0-1 and failed with UnexpectedAdmissionError: Requested 4, Available 0. The failed pod was deleted. The replacement reservation on s3prn9j4 is running.
+
+## Dead Ends
+1. Considered adding worker_extension_cls and collective_rpc fanout for pull_checkpoint. Deferred because this commit explicitly restricts each rollout engine to one host. The API process and all local vLLM workers share the same host path, and the existing reload_weights collective updates worker memory afterward.
+2. Considered removing the full-checkpoint fallback to save about 13 lines. Rejected because /pull_weights is also the PR #360 full-disk transport path and will provide the comparison baseline.
+3. Considered changing the global delta encoding default from xor to overwrite. Rejected because other engines can support XOR. The validator forces overwrite only for the enabled vLLM proof.
+4. Considered changing the Qwen3.5 tied-output converter before the live run. One critic reproduced a synthetic missing lm_head.weight failure. Another traced the planned pipeline-parallelism-1 Megatron path and found that the duplicate output weight is not allocated on that topology. The live proof keeps pipeline parallelism at 1 and will settle this before any converter change.
+5. Considered adding multi-version catch-up, immutable publication digests, fleet-wide commit state, and crash journals. Deferred because the proof starts with version 0 and performs adjacent updates in one controlled single-host run.
+6. Considered using a full staging checkpoint for every delta. Rejected because full model copying would defeat the intended delta performance comparison.
+
+## Hints for Future Agents
+1. Run the proof with --update-weight-mode delta, --update-weight-transport disk, --update-weight-delta-encoding overwrite, --update-weight-disk-dir, and --update-weight-local-checkpoint-dir.
+2. The model, source, and local checkpoint paths must be disjoint. The server pins all three paths through environment variables.
+3. The single-host guard checks rollout_num_gpus_per_engine <= num_gpus_per_node. It does not claim multi-host delta support.
+4. Direct /pull_weights changes the shared host-local files. update_weights_from_disk then calls vLLM /collective_rpc with reload_weights so each worker reloads those files.
+5. target_version=0 always recopies the base. The baseline capture waits for every rollout engine's version 0 request before training advances.
+6. The receiver can recover from ordinary apply failures by restoring changed bytes. A process kill or marker-write failure can still leave bytes ahead of the marker. Retrying the same overwrite delta converges; version 0 resets the run.
+7. Full materialization and delta pulls still use different locks if called directly against one destination. The delta proof must not mix those writer paths concurrently.
+8. The Qwen3.5 base has tie_word_embeddings=true and no physical lm_head.weight. Pipeline parallelism must remain 1 for this proof unless the raw converter is changed.
+9. The local branch is abatilo/delta-pull-weights-poc in /Users/abatilo/worktrees/vime-delta-pull-weights-poc. No Git branch or git notes have been pushed.
+10. Use an immutable registry tag derived from this commit for the live pod. The stock Dockerfile clones GitHub, so a development build must replace that clone block with COPY of the local worktree.
+
+## Codebase Discoveries
+1. vLLM v0.25.1 exposes /collective_rpc and GPUModelRunner.reload_weights. No new model loader is needed for local Safetensors reload.
+2. Internally launched vLLM servers receive a per-process environment from _build_subprocess_env. This is the narrowest place to pin the base model path.
+3. Qwen3.5-0.8B contains 488 tensor mappings in one non-empty Safetensors shard. A format critic reproduced version 0, overwrite version 1, empty version 2, xxh3-128, zstd, zero-padded versions, and Qwen-style names successfully.
+4. The existing full disk E2E uses one trainer GPU and three one-GPU rollout engines on one four-GPU node. That topology fits the guarded delta proof.
+5. The stock Dockerfile clones VIME from GitHub at VIME_COMMIT. A local branch without a remote ref requires a Dockerfile stream that copies the current build context.
+
+## Open Questions
+1. The custom ARM64 image has not yet been built or pushed.
+2. The vLLM endpoint has not yet run in a real server process.
+3. The training checkpoint conversion, first baseline capture, first non-empty delta publication, vLLM reload, and post-reload generation remain unverified.
+4. The live run must confirm whether lm_head.weight is absent from the PP=1 publication.
+5. Full-versus-delta timing has not yet been measured.
+6. Multi-host fanout, failure retry across engines, publisher commit semantics, and process-crash durability remain future work.
