@@ -1,0 +1,45 @@
+## Conversation
+The user requires a minimal end-to-end delta synchronization proof and a harsh critic family after every commit. Four critics reviewed fe66a5f5. The correctness and concurrency reviews independently found that a successful full checkpoint no longer supplied ordering state for a following delta.
+
+This commit keeps full-manifest conflict detection and restores the full-to-delta version bridge.
+
+## Actions
+1. Read all four critic results for fe66a5f5.
+2. Read .vime_delta_state.json before publication classification only to enforce format-independent stale rejection.
+3. Kept full publication classification before same-version delta idempotence. Full pulls always execute materialize_checkpoint and validate the source manifest.
+4. Wrote the delta version marker only after successful full materialization. An adjacent delta can now build on that full checkpoint.
+5. Kept same-version early return only for delta publications.
+6. Ran a combined real Safetensors probe before the final reapplication. It covered full version 1, full version 1 to delta version 2, stale full version 1 after delta version 2, and a changed same-version full publication. The exact successful output was: full_conflict_full_to_delta_and_stale_guard=passed.
+7. After all critic agents were closed, reapplied the exact verified diff and immediately inspected, checked, staged, and committed it.
+8. Ran python -m py_compile and ruff check on checkpoint_receiver.py successfully. Ruff reported: All checks passed!
+9. Ran PYTHONPATH=. pytest -q tests/utils/test_checkpoint_receiver.py. All 10 tests passed.
+10. Ran git diff --check and git diff --cached --check successfully.
+
+## Errors & Mistakes
+The first attempt to commit this correction found a clean worktree and created no commit. The uncommitted receiver changes had disappeared while a critic agent was still active. The subsequent git notes add targeted the unchanged fe66a5f5 commit and correctly failed because that commit already had a note. The exact error was: Cannot add notes. Found existing notes for object fe66a5f544c9d1ad022afdc504b5775a865e1d7d. Use '-f' to overwrite existing notes. No existing note was overwritten.
+
+A similar disappearance had affected the prior full-conflict correction. To remove that concurrency risk, I closed every critic agent, reapplied this diff, verified the actual git diff, and committed it in the same tool sequence.
+
+The earlier 979a6b2a image build became orphaned after the remote BuildKit daemon restarted. The local build client was terminated after BuildKit logs established the restart and no compiler activity remained.
+
+## Dead Ends
+1. A full-only marker preserves full conflict checks but cannot support a following delta. Rejected.
+2. A delta-marker same-version return before publication classification supports mixed streams but bypasses full conflict checks. Rejected.
+3. Replacing both marker formats with a new unified state schema would add unnecessary scope. Rejected.
+4. Continuing to edit while read-only critic agents were active was rejected after uncommitted changes disappeared twice.
+
+## Hints for Future Agents
+1. The control-flow order is required: version 0 reset, stale-state check, publication classification, full materialization or delta idempotence and ordering.
+2. A successful full pull owns both markers. The full marker detects changed same-version source content. The delta marker records the base version for an adjacent delta.
+3. Spawn critic agents only after the worktree is committed and clean. Do not leave uncommitted edits in this shared worktree while reviewers are active.
+4. The next image build must use this commit and an immutable tag.
+
+## Codebase Discoveries
+1. Stale version rejection is format-independent and can happen before publication classification.
+2. Same-version idempotence is format-specific. Full checkpoints require manifest validation, while deltas use the ordered delta marker.
+3. The two marker files are both necessary for a mixed full-to-delta stream without a broader state refactor.
+
+## Open Questions
+1. The final ARM64 image still needs to build and push.
+2. The live two-rollout proof remains unverified.
+3. Direct materialize_checkpoint concurrency, publication replacement races, crash durability, and multi-host fanout remain production work.
