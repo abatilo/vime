@@ -157,3 +157,25 @@ No source correction was required after the live attempt. Attempt three complete
 6. A reload failure can still leave generation paused.
 7. The toy high-learning-rate deltas are denser than a realistic low-learning-rate update.
 8. Larger-model and full-versus-delta timing comparisons remain future work.
+
+## Final Verification Addendum
+1. Ran python compilation on all five changed Python implementation files successfully.
+2. Ran Ruff on all five changed Python implementation files successfully. Ruff printed: All checks passed!
+3. Ran tests/utils/test_checkpoint_receiver.py and tests/test_megatron_argument_validation.py together.
+4. Pytest collected 22 tests and all 22 passed in 1.52 seconds.
+5. Checked docker/patch/latest/vllm.patch against current vLLM main e8b358b4c0df5cf136072747c97a95526bd59df1. The patch did not apply because the branch targets vLLM v0.25.1, not current main.
+6. The current-main check reported failures in protocol.py, llm.py, api_router.py, async_llm.py, model_runner.py, gpu_model_runner.py, and gpu_worker.py.
+7. Created an isolated temporary worktree at vLLM v0.25.1 commit 752a3a504485790a2e8491cacbb35c137339ad34.
+8. docker/patch/latest/vllm.patch passed git apply --check at that exact pinned revision.
+9. Removed the temporary vLLM worktree after the check.
+10. Confirmed the VIME worktree is clean.
+11. Confirmed branch abatilo/delta-pull-weights-poc contains eight commits above pull request 360 head 952d859d.
+12. Confirmed the original /Users/abatilo/work/vime checkout remains separate on main.
+13. Confirmed default/vime-delta-poc remains Running with zero restarts.
+14. Confirmed default/vime-delta-image-verify-8544e24b remains Completed with zero restarts.
+15. Confirmed the registry tag resolves to immutable digest sha256:13a921347ded406727454e8c32760d847aae9b1ea16b5ca104c9c50b4546f0a0.
+
+## Final Verification Errors & Mistakes
+The first attempt to create a temporary vLLM archive used rm -rf on a path created by mktemp. The command runner rejected the command before execution with: rm -f style commands are not permitted. Use a safer approach. No directory or repository changed. I replaced that approach with git worktree add followed by git worktree remove.
+
+The patch check against current vLLM main was an incorrect revision check for this branch. It failed as described above. The exact v0.25.1 pin then passed.
