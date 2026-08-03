@@ -147,7 +147,8 @@ class UpdateWeightFromTensor:
         self._delta_sizes: dict[str, int] = {}
 
         if args.update_weight_mode == "delta" and (
-            model_name.lower() not in {"qwen3_5config", "qwen3.5-0.8b"}
+            model_name.lower() != "qwen3_5config"
+            or (args.num_layers, args.hidden_size, args.ffn_hidden_size) != (24, 1024, 3584)
             or getattr(args, "num_experts", None)
             or quantization_config
         ):
@@ -202,7 +203,7 @@ class UpdateWeightFromTensor:
             colocate_engine_nums += 1
 
         self.use_distribute = len(rollout_engines) > colocate_engine_nums
-        if getattr(self.args, "update_weight_mode", "full") == "delta" and self.use_distribute:
+        if getattr(self.args, "update_weight_mode", "full") == "delta" and (getattr(self.args, "rollout_external", False) or self.use_distribute):
             raise NotImplementedError("Sparse IPC delta updates require every rollout engine to be colocated")
 
         if self.use_distribute:
@@ -289,7 +290,7 @@ class UpdateWeightFromTensor:
         dist.barrier(group=get_gloo_group())
 
         megatron_local_weights = self.weights_getter()
-        self._send_weight_chunks(megatron_local_weights)
+        snapshots = self._send_weight_chunks(megatron_local_weights)
 
         dist.barrier(group=get_gloo_group())
         # After the barrier all engines have returned, so every rank's last-chunk
@@ -302,6 +303,8 @@ class UpdateWeightFromTensor:
             if getattr(self.args, "update_weight_mode", "full") == "delta":
                 ray.get(self._ipc_engine.set_weight_version.remote(str(self.weight_version)))
         dist.barrier(group=get_gloo_group())
+        if snapshots:
+            self._delta_snapshot.update(snapshots)
 
         if (
             not self.use_distribute
@@ -331,21 +334,23 @@ class UpdateWeightFromTensor:
             ray.get([engine.continue_generation.remote() for engine in self.rollout_engines])
         dist.barrier(group=get_gloo_group())
 
-    def _send_weight_chunks(self, megatron_local_weights) -> None:
-        max_inflight = 1 if self.use_distribute else _MAX_COLOCATED_UPDATES_INFLIGHT
-        pending = []
+    def _send_weight_chunks(self, megatron_local_weights) -> dict[str, torch.Tensor]:
         delta = getattr(self.args, "update_weight_mode", "full") == "delta"
+        max_inflight = 1 if delta or self.use_distribute else _MAX_COLOCATED_UPDATES_INFLIGHT
+        pending = []
+        snapshots = {}
         for hf_named_tensors in self._hf_weight_iterator.get_hf_weight_chunks(megatron_local_weights):
-            snapshots = {}
             if delta:
-                hf_named_tensors, snapshots = self._make_sparse_updates(hf_named_tensors)
+                hf_named_tensors, chunk_snapshots = self._make_sparse_updates(hf_named_tensors)
+                snapshots.update(chunk_snapshots)
                 if not hf_named_tensors:
                     continue
             refs, weight_refs = self._send_hf_params(hf_named_tensors)
-            pending.append((refs, weight_refs, snapshots))
+            pending.append((refs, weight_refs))
             if len(pending) >= max_inflight:
                 self._drain_ipc_updates(pending)
         self._drain_ipc_updates(pending)
+        return snapshots
 
     def _make_sparse_updates(self, hf_named_tensors):
         updates = []
@@ -383,12 +388,9 @@ class UpdateWeightFromTensor:
     def _drain_ipc_updates(self, pending) -> None:
         if not pending:
             return
-        ray.get([ref for refs, _, _ in pending for ref in refs])
+        ray.get([ref for refs, _ in pending for ref in refs])
         if self._ipc_gather_group is not None:
             dist.barrier(group=self._ipc_gather_group)
-        for _, _, snapshots in pending:
-            if snapshots:
-                self._delta_snapshot.update(snapshots)
         pending.clear()
         torch.cuda.ipc_collect()
 
@@ -400,7 +402,7 @@ class UpdateWeightFromTensor:
             ipc_engine=self._ipc_engine,
             ipc_gather_src=self._ipc_gather_src,
             ipc_gather_group=self._ipc_gather_group,
-            weight_version=self.weight_version,
+            weight_version=self.weight_version if getattr(self.args, "update_weight_mode", "full") == "full" else self.weight_version - 1,
         )
         all_refs.extend(refs_colocated)
 
