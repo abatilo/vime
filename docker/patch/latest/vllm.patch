@@ -372,7 +372,7 @@ index f1b607089..b5e71f9c0 100644
 +
      def shutdown(self) -> None:
          pass
-@@ -493,4 +500,29 @@ class IPCWeightTransferEngine(
+@@ -493,4 +500,31 @@ class IPCWeightTransferEngine(
              url = f"{args.url}/update_weights"
              payload = {"update_info": http_fields}
              response = requests.post(url, json=payload, timeout=300)
@@ -383,22 +383,24 @@ index f1b607089..b5e71f9c0 100644
 +    start_weight_update = SparseNCCLWeightTransferEngine.start_weight_update
 +    finish_weight_update = SparseNCCLWeightTransferEngine.finish_weight_update
 +
-+    def receive_weights(self, update_info: IPCWeightTransferUpdateInfo) -> None:
-+        if update_info.packed:
-+            raise ValueError("Sparse IPC does not support packed updates")
-+        super().receive_weights(update_info)
-+
 +    def _load_weights(self, weights: list[tuple[str, torch.Tensor]]) -> None:
-+        (name, indices), (value_name, values) = weights
-+        if name != value_name:
-+            raise ValueError("Sparse IPC requires one matching index/value pair")
-+        if indices.numel() and (
-+            indices.min().item() < 0
-+            or indices.max().item() >= self.model.get_parameter(name).numel()
++        if len(weights) % 2:
++            raise ValueError("Sparse IPC requires matching index/value pairs")
++        patches = []
++        for (name, indices), (value_name, values) in zip(
++            weights[::2], weights[1::2], strict=True
 +        ):
-+            raise ValueError("Sparse IPC index is out of bounds")
-+        if indices.numel() > 1 and torch.any(indices[1:] <= indices[:-1]).item():
-+            raise ValueError("Sparse IPC indices must be strictly increasing")
-+        SparseNCCLWeightTransferEngine._apply_patch(
-+            self, SparseWeightPatch(name, indices, values)
-+        )
++            if name != value_name:
++                raise ValueError("Sparse IPC requires matching index/value pairs")
++            param = self.model.get_parameter(name)
++            if indices.numel() and (
++                indices.min().item() < 0 or indices.max().item() >= param.numel()
++            ):
++                raise ValueError("Sparse IPC index is out of bounds")
++            if indices.numel() > 1 and torch.any(
++                indices[1:] <= indices[:-1]
++            ).item():
++                raise ValueError("Sparse IPC indices must be strictly increasing")
++            patches.append(SparseWeightPatch(name, indices, values.to(param.dtype)))
++        for patch in patches:
++            SparseNCCLWeightTransferEngine._apply_patch(self, patch)

@@ -139,8 +139,8 @@ def get_vime_extra_args_provider(add_custom_arguments=None):
                 default="full",
                 help=(
                     "Weight sync strategy. 'full' (default) broadcasts every parameter "
-                    "every sync. 'delta' diffs each sync against a pinned-CPU snapshot of the "
-                    "previous one and ships only the changed bytes (disk transport only)."
+                    "every sync. 'delta' diffs each sync against a CPU snapshot of the "
+                    "previous one and ships only the changes."
                 ),
             )
             parser.add_argument(
@@ -150,8 +150,7 @@ def get_vime_extra_args_provider(add_custom_arguments=None):
                 help=(
                     "Carrier for weight sync. In full mode, 'nccl' broadcasts chunks and "
                     "'disk' writes a complete HF checkpoint under --update-weight-disk-dir "
-                    "before engines reload it. Delta mode is 'disk' only: each host applies the "
-                    "published deltas into its local checkpoint and reloads via update_weights_from_disk."
+                    "before engines reload it. Delta mode uses disk remotely or CUDA IPC when colocated."
                 ),
             )
             parser.add_argument(
@@ -1740,9 +1739,14 @@ def _validate_update_weight_args(args) -> None:
             "a filesystem shared between the trainer and the rollout engines."
         )
 
-    if args.update_weight_mode == "delta":
+    if args.update_weight_mode == "delta" and (
+        not args.colocate
+        or args.update_weight_transport != "nccl"
+        or getattr(args, "rollout_num_gpus_per_engine", None) != 1
+        or getattr(args, "enable_mtp_training", False)
+    ):
         raise NotImplementedError(
-            "--update-weight-mode=delta is unverified on vime+vLLM and is disabled; " "use --update-weight-mode=full."
+            "--update-weight-mode=delta is unverified on vime outside colocated, single-GPU, non-MTP IPC"
         )
 
 

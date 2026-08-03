@@ -37,6 +37,18 @@ from .update_weight_from_distributed import (
 
 _MAX_COLOCATED_UPDATES_INFLIGHT = 4
 
+_QWEN35_PACKED_SHARDS = {
+    ".self_attn.q_proj.": (".self_attn.qkv_proj.", ()),
+    ".self_attn.k_proj.": (".self_attn.qkv_proj.", (".self_attn.q_proj.",)),
+    ".self_attn.v_proj.": (".self_attn.qkv_proj.", (".self_attn.q_proj.", ".self_attn.k_proj.")),
+    ".mlp.gate_proj.": (".mlp.gate_up_proj.", ()),
+    ".mlp.up_proj.": (".mlp.gate_up_proj.", (".mlp.gate_proj.",)),
+    ".linear_attn.in_proj_qkv.": (".linear_attn.in_proj_qkvz.", ()),
+    ".linear_attn.in_proj_z.": (".linear_attn.in_proj_qkvz.", (".linear_attn.in_proj_qkv.",)),
+    ".linear_attn.in_proj_b.": (".linear_attn.in_proj_ba.", ()),
+    ".linear_attn.in_proj_a.": (".linear_attn.in_proj_ba.", (".linear_attn.in_proj_b.",)),
+}
+
 
 def _build_packed_ipc_update_info(
     named_tensors: Iterable[tuple[str, torch.Tensor]],
@@ -131,6 +143,13 @@ class UpdateWeightFromTensor:
         self.quantization_config = quantization_config
         self.weight_version = 0
         self.update_weight_metrics: dict[str, float] = {}
+        self._delta_snapshot: dict[str, torch.Tensor] = {}
+        self._delta_sizes: dict[str, int] = {}
+
+        if args.update_weight_mode == "delta" and (
+            "qwen3.5" not in model_name.lower().replace("_", ".") or quantization_config
+        ):
+            raise NotImplementedError("Sparse IPC delta updates currently require unquantized Qwen3.5")
 
         self._hf_weight_iterator = HfWeightIteratorBase.create(
             args=args, model=model, model_name=model_name, quantization_config=quantization_config
@@ -310,18 +329,66 @@ class UpdateWeightFromTensor:
         max_inflight = 1 if self.use_distribute else _MAX_COLOCATED_UPDATES_INFLIGHT
         pending = []
         for hf_named_tensors in self._hf_weight_iterator.get_hf_weight_chunks(megatron_local_weights):
+            snapshots = {}
+            if self.args.update_weight_mode == "delta":
+                hf_named_tensors, snapshots = self._make_sparse_updates(hf_named_tensors)
+                if not hf_named_tensors:
+                    continue
             refs, weight_refs = self._send_hf_params(hf_named_tensors)
-            pending.append((refs, weight_refs))
+            pending.append((refs, weight_refs, snapshots))
             if len(pending) >= max_inflight:
                 self._drain_ipc_updates(pending)
         self._drain_ipc_updates(pending)
 
+    def _make_sparse_updates(self, hf_named_tensors):
+        updates = []
+        snapshots = {}
+        for name, tensor in hf_named_tensors:
+            flat = tensor.detach().flatten()
+            snapshot = flat.cpu()
+            previous = self._delta_snapshot.get(name)
+            if previous is None:
+                indices = torch.arange(flat.numel(), dtype=torch.int32, device=flat.device)
+                values = flat
+            else:
+                changed = snapshot.view(torch.uint8).reshape(flat.numel(), -1).ne(
+                    previous.view(torch.uint8).reshape(flat.numel(), -1)
+                ).any(dim=1)
+                indices = changed.nonzero().flatten().to(device=flat.device, dtype=torch.int32)
+                if not indices.numel():
+                    continue
+                values = flat.index_select(0, indices)
+
+            self._delta_sizes[name] = flat.numel()
+            target = (
+                "language_model.lm_head.weight"
+                if name == "lm_head.weight"
+                else name.replace("model.language_model.", "language_model.model.", 1)
+            )
+            for source, (packed, predecessors) in _QWEN35_PACKED_SHARDS.items():
+                if source not in name:
+                    continue
+                target = target.replace(source, packed)
+                try:
+                    offset = sum(self._delta_sizes[name.replace(source, predecessor)] for predecessor in predecessors)
+                except KeyError:
+                    if source != ".linear_attn.in_proj_a.":
+                        raise
+                    offset = flat.numel()
+                indices += offset
+                break
+            updates.extend(((target, indices), (target, values)))
+            snapshots[name] = snapshot
+        return updates, snapshots
+
     def _drain_ipc_updates(self, pending) -> None:
         if not pending:
             return
-        ray.get([ref for refs, _ in pending for ref in refs])
+        ray.get([ref for refs, _, _ in pending for ref in refs])
         if self._ipc_gather_group is not None:
             dist.barrier(group=self._ipc_gather_group)
+        for _, _, snapshots in pending:
+            self._delta_snapshot.update(snapshots)
         pending.clear()
         torch.cuda.ipc_collect()
 
