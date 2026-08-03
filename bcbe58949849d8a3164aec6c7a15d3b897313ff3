@@ -154,3 +154,84 @@ The immediate goal of this commit is intentionally narrow. It supports unquantiz
 13. Can the smallest end-to-end VIME job run with one GPU, or does the current orchestration require more colocated engines even when each engine uses one GPU?
 14. Which existing host NVMe checkpoint and dataset artifacts can be reused without downloading?
 15. Does the k3-k8s builder still have the prior immutable base layers cached?
+
+## Critic Review After Commit
+Eight fresh, independent, read-only critics reviewed commit bcbe5894 before any image build. Heisenberg reviewed whole-diff minimality. Harvey reviewed producer state and failure semantics. Einstein reviewed Qwen3.5 mapping. Fermat reviewed packed CUDA IPC. Nash reviewed argument and routing scope. Boole reviewed memory and performance. Ohm reviewed exact vLLM patch mechanics. Kepler traced the complete integration. All critics were explicitly prohibited from editing files or mutating Kubernetes.
+
+Final gate result: NO-GO for bcbe5894 unchanged. One critic gave GO for the exact dense Qwen3.5-0.8B happy path, but the family found confirmed blockers outside that path and one deterministic blocker inside the packed path.
+
+Confirmed blocker 1: packed-buffer alignment.
+1. The producer alternates int32 indices and BF16 or FP32 values in one packed uint8 allocation.
+2. An odd number of BF16 values leaves the next int32 tensor at a byte offset not divisible by four.
+3. unpack_tensor calls view(dtype) before packed_ipc_consumer clones the tensor.
+4. Fermat reproduced the exact failure with two one-element BF16 patches:
+   RuntimeError: self.storage_offset() must be divisible by 4 to view Byte as Int (different element sizes), but got 6
+5. The main agent independently reproduced the same exception after the critic report.
+6. The accepted correction is local to packed_ipc_consumer: split the raw bytes, clone each raw slice into aligned storage, then view it as the target dtype and shape.
+7. Global unpack_tensor must remain unchanged because packed NCCL relies on its view behavior.
+8. Casting BF16 values to FP32 was rejected because exhaustive round trips changed 253 NaN payload patterns in the critic's probe.
+
+Confirmed blocker 2: existing full-mode tests regress.
+1. Heisenberg ran tests/utils/test_update_weight_from_tensor.py and reported six failures and six passes.
+2. The main agent reran PYTHONPATH=. pytest -q tests/utils/test_update_weight_from_tensor.py and reproduced the same six failures.
+3. Existing fixtures omit update_weight_mode and delta snapshot fields because they construct UpdateWeightFromTensor without __init__.
+4. The code must treat a missing update_weight_mode as full and must not access _delta_snapshot for empty full-mode snapshot dictionaries.
+5. Editing old tests only to satisfy the new code was rejected. Backward-compatible production control flow is smaller.
+
+Confirmed blocker 3: accepted scope is broader than implemented scope.
+1. The model substring guard accepts Qwen3.5 MoE and unrelated names containing qwen3.5.
+2. The mapper does not map MoE expert tensors to vLLM runtime w13_weight and w2_weight storage.
+3. Bridge mode exports vision tensors and lacks the raw iterator's audited ordering.
+4. Custom --vllm-config server-group overrides apply after default backend selection and can replace sparse_ipc or select world_size greater than one.
+5. Mixed colocated and remote engines can route sparse runtime-name pairs into the dense distributed sender.
+6. The accepted correction is to reject bridge mode, MoE, custom vLLM config, and mixed remote topology for this proof.
+7. Live AutoConfig inspection confirmed the exact dense checkpoint class is Qwen3_5Config and text class Qwen3_5TextConfig.
+
+Confirmed blocker 4: a completely unchanged synchronization does not update adapter version metadata.
+1. Empty sparse chunks are correctly omitted.
+2. VLLMEngine currently advances _weight_version only in update_weights_from_tensor.
+3. If the complete model has no changes, no update request runs and the version remains stale after a successful finish.
+4. The accepted correction is to update adapter version only after /finish_weight_update succeeds.
+
+Accepted reductions:
+1. Collapse colocated backend selection to one assignment line.
+2. Remove either the explicit odd-length check or strict zip redundancy. Keep one exact pair-count mechanism.
+3. Replace three per-pair CUDA scalar synchronizations with one combined invalid-index predicate and one item call.
+4. Preserve bounds and strict-order validation while reducing its lines and synchronization count.
+5. Replace the byte matrix comparison with an int16 or int32 bit view for the only supported BF16 and FP32 tensors.
+6. Shorten CLI help and remove the false remote-disk delta statement.
+7. Simplify the runtime target-name expression.
+8. Consider simplifying the exception-driven b/a fallback after the exact dense scope guard is in place.
+
+Reductions and proposals not accepted:
+1. Removing all receiver bounds and order validation was not accepted before the first real VIME run. Multiple critics and earlier notes identify CUDA device assertions and silent duplicate writes as avoidable failures.
+2. Silently seeding the first snapshot without a transfer was not accepted. It weakens VIME's initial synchronization guarantee. The first all-index synchronization will be reported as cold setup and excluded from warm speed claims.
+3. Switching the first synchronization to ordinary dense IPC was not accepted because the backend is fixed at server startup and sparse start/finish intentionally do not run dense reload setup.
+4. Restricting the code to one total actor rank solely to handle Ray failures was deferred. The proof job will use one actor rank, and the existing distributed workflow is fail-stop on a Ray exception.
+5. Adding general MoE, vision, bridge, TP, PP, or mixed remote support was rejected as proof scope expansion.
+
+Performance findings:
+1. Boole calculated Qwen3.5-0.8B dense logical value bytes as 1,504,791,232.
+2. The first sparse synchronization carries about 4,514,363,328 logical bytes because every element adds a four-byte index.
+3. Four-inflight behavior can retain about 5.15 GiB of sender payload allocations.
+4. The embedding patch can allocate about 2.03 GB of int64 indices inside _apply_patch.
+5. The tested GB300 node exposes 284,208 MiB per GPU, so these transients fit the authorized proof hardware.
+6. The first synchronization is not a valid speed comparison. Warm later updates must be measured separately.
+7. The original receiver validation caused roughly three scalar synchronizations per pair. The correction should reduce this to one.
+8. Every later update still scans the full CPU baseline. Real optimizer-step density may make sparse updates slower; only measurement can decide.
+
+Patch findings:
+1. Ohm fully applied the complete patch to exact vLLM 752a3a504485790a2e8491cacbb35c137339ad34 in Git and non-Git layouts.
+2. Generated source passed py_compile, Ruff, and whitespace checks.
+3. The outer patch index destination hash is stale after source edits. Plain git apply ignores it, but the next correction should regenerate or update it for reviewer clarity.
+4. The current receiver preflights names, parameter lookup, bounds, ordering, and dtype conversion before applying patches.
+5. It does not preflight every check inside _apply_patch. A malformed later pair can still fail after an earlier mutation. Future notes must call this trusted-producer preflight, not atomic validation.
+
+Deployment discovery after the commit:
+1. The existing immutable sparse proof image is based on abatilo/delta-pull-weights-poc commit 8544e24b, which diverges from the current PR 360 branch after commit 952d859d.
+2. Three runtime VIME files differ materially from bcbe5894^, including argument validation, actor disk update handling, and vLLM engine pull/reload code.
+3. Copying only the four changed VIME files into that base would combine incompatible branch states.
+4. The next derivative image must overlay the entire reviewed bcbe5894 checkout onto /root/vime, then apply only the sparse factory, IPC engine, and packed-consumer vLLM hunks to the verified immutable base.
+5. The editable VIME installation already resolves imports from /root/vime, so a full checkout overlay does not require rebuilding dependencies.
+
+No critic edited a file. No code edit began until every critic had returned or was explicitly interrupted and had returned its current evidence. The next commit must correct the alignment blocker, restore the full-mode test suite, narrow scope, fix no-change version metadata, and apply the accepted line reductions. A new critic family is required after that commit.
