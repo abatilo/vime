@@ -1,0 +1,75 @@
+## Conversation
+The user asked for an end-to-end proof of concept for sparse delta weight synchronization between a sidecar and vLLM. The intended fast path must change selected values in the live vLLM CUDA parameters without calling reload_weights or reconstructing a full checkpoint. The user authorized creation and replacement of pods in the inference-dev-eu-n-04a Kubernetes cluster, use of the k3-k8s BuildKit builder, and pushes to the private registry available through the default namespace. The user asked for the smallest possible diff, incremental commits, and a fresh family of harsh critic agents after every commit. The critics must focus on removing changed lines while preserving functional correctness. The user explicitly said that code comments and unit tests are not required for this proof. The repository instructions require an extremely verbose git note on every commit and require notes to preserve failures, dead ends, and unresolved work.
+
+This commit is deliberately an isolated first substrate. It adds an in-process function that imports producer-owned CUDA tensors through PyTorch CUDA IPC and applies sparse index/value pairs to named live parameters. It does not add an HTTP route, vLLM worker wiring, a sidecar producer, model-name mapping, Kubernetes manifests, or end-to-end verification. Those omissions are intentional boundaries for this first critic gate, not completed functionality.
+
+## Actions
+1. Read the repository instructions and the git history with notes before editing. The starting branch was abatilo/delta-pull-weights-poc at 8544e24b2c5a7189cec79795e81e7460f228adf2.
+2. Created an isolated worktree at /Users/abatilo/worktrees/vime-sparse-ipc-sidecar-poc on branch abatilo/sparse-ipc-sidecar-poc. The original /Users/abatilo/work/vime checkout remained unchanged on main.
+3. Confirmed that this VIME image pins vLLM v0.25.1. The exact upstream vLLM commit is 752a3a504485790a2e8491cacbb35c137339ad34.
+4. Inspected the existing vLLM IPC receive path, PyTorch reduce_tensor and rebuild_cuda_tensor behavior, the existing sparse NCCL index_copy_ implementation, the vLLM update lifecycle, the current VIME tensor sender, the existing disk-delta receiver, and the Qwen3.5 conversion path.
+5. Spawned six independent read-only agents for vLLM reuse, VIME-to-runtime mapping, Kubernetes GPU access, change minimization, CUDA IPC safety, and decisive verification. Their findings were requested before the implementation moved beyond this substrate.
+6. Queried the live inference-dev-eu-n-04a cluster with an explicit context on every kubectl command. The local current context remained zain.
+7. Verified the existing default/vime-delta-poc pod on node s3prn9j4. It reserved four GB300 GPUs. The pod UID was 49f2a777-d02b-4387-8e0b-39041666dc18.
+8. Verified default/cw598e-pull and the private registry path cw598e.registry.cwcr.cloud/dev/abatilo.
+9. Verified docker buildx ls. The Kubernetes builder k3-k8s existed but was inactive during inspection. Other builders included a running amd64 bob-xl builder.
+10. Inspected GPU allocation support. The selected nodes used nvidia.com/gpu.replicas=1, nvidia.com/gpu.sharing-strategy=none, and nvidia.com/mps.capable=false. DRA APIs existed, but the cluster exposed only compute-domain device classes and no GPU DeviceClass.
+11. Injected the temporary ephemeral container gpu-sidecar-probe into default/vime-delta-poc to test the ordinary same-pod boundary. The container had a separate process context but no CUDA_VISIBLE_DEVICES, no /dev/nvidia devices, and no nvidia-smi command. It could see the target root devices through /proc/1/root/dev but lacked authority to enter the target namespaces. The ephemeral command was sleep 600 and was expected to terminate.
+12. Added vime/backends/vllm_utils/sparse_ipc.py. apply_sparse_ipc performs metadata length and uniqueness checks, requires VLLM_ALLOW_INSECURE_SERIALIZATION, decodes the base64-pickled handle list, selects each handle by physical GPU UUID, rewrites the receiver-local CUDA device index, rebuilds adjacent index/value tensors, validates parameter metadata and tensor metadata, validates bounds and strict index ordering, validates every patch before mutation, applies flat index_copy_ operations under inference mode, synchronizes the device, and returns update counts.
+13. Ran python -m py_compile on vime/backends/vllm_utils/sparse_ipc.py. It passed with no output.
+14. Ran ruff check on vime/backends/vllm_utils/sparse_ipc.py. It returned "All checks passed!".
+15. Ran git diff --check and git diff --cached --check. Both passed with no output.
+16. Inspected the complete staged diff before committing. The commit adds one file with 58 lines.
+
+## Errors & Mistakes
+1. During exploratory cluster accounting, temporary shell redirections were used to calculate free GPU capacity. Those temporary files were unlinked and no repository file was affected. This did not follow the preferred apply_patch-only file-edit workflow and should not be repeated.
+2. The first git diff HEAD inspection did not display sparse_ipc.py because the file was untracked. The file was then inspected with git diff --no-index /dev/null vime/backends/vllm_utils/sparse_ipc.py.
+3. The ordinary ephemeral sidecar probe failed to access the GPU. Its observed failures included no /dev/nvidia* devices and "nvidia-smi: not found". This disproved the assumption that simple pod colocation automatically exposes the vLLM container's allocated GPU.
+4. The k3-k8s builder was inactive at inspection time. No build was attempted in this commit, so builder activation remains unverified.
+5. This helper was written before all source-minimization agents returned. The completed vLLM probe then found a likely smaller design: subclass vLLM IPCWeightTransferEngine, reuse SparseNCCLWeightTransferEngine._apply_patch(), and register a sparse_ipc backend. That design may make this VIME-local helper unnecessary. The mandatory critics must judge whether this entire file should be removed in the next commit.
+6. No GPU execution occurred for this commit. Syntax, lint, and diff checks do not establish CUDA IPC correctness.
+
+## Dead Ends
+1. Exporting vLLM target parameter allocations to the sidecar was rejected. CUDA IPC is one-way for this design: the sidecar should own only small index and replacement-value tensors, and vLLM should import those tensors and mutate its own parameters.
+2. The existing disk-delta receiver was rejected as the final fast path. It reconstructs checkpoint files and still invokes reload_weights, so it does not save the live vLLM reload cost.
+3. A normal no-resource sidecar was tested and did not receive GPU devices.
+4. Two ordinary containers each requesting nvidia.com/gpu would receive distinct exclusive allocations and consume two GPUs. The current device-plugin configuration has no sharing mechanism to co-reference one allocation.
+5. GPU-capable DRA was considered, but the live cluster exposes only NVIDIA compute-domain DRA classes.
+6. A general Hugging Face-to-vLLM name mapper, tensor-parallel support, pipeline-parallel support, quantized parameters, and transactional rollback were deferred. They are outside the smallest one-model, TP=1 proof.
+
+## Hints for Future Agents
+1. Read this note and every subsequent note with git log --show-notes before changing the path.
+2. Treat this file as provisional. The strongest minimization finding so far is to put approximately 30 to 40 lines in the vLLM patch instead: factor IPC loading behind an overridable method, add SparseIPCWeightTransferEngine, pair adjacent same-name tensors, call SparseNCCLWeightTransferEngine._apply_patch(), and register sparse_ipc.
+3. The HTTP payload contains a Python pickle and is unsafe for an untrusted endpoint. Keep VLLM_ALLOW_INSECURE_SERIALIZATION=1 limited to a pod-local development endpoint.
+4. The producer must retain strong references to every indices and values CUDA tensor until the vLLM update request returns. Dropping the producer storage before synchronization can invalidate the imported allocation.
+5. CUDA IPC routing must use the physical GPU UUID. The receiver must replace the serialized sender-local device index before rebuild_cuda_tensor.
+6. The source payload should carry adjacent index/value pairs. Indices should use torch.int32. Values must match the live parameter dtype.
+7. Generation must be paused and the cache must be cleared through the existing vLLM weight-transfer lifecycle before mutation.
+8. The current operation is not transactional. All deterministic validation occurs before mutation, but a device failure during a later index_copy_ can leave earlier parameters changed.
+9. For the first proof, use TP=1 and PP=1, a contiguous unquantized BF16 parameter, and Qwen3.5-0.8B.
+10. A promising Kubernetes proof shape reserves a GPU in the vLLM container and uses a privileged sidecar with runtimeClassName nvidia and NVIDIA_VISIBLE_DEVICES=all. This bypasses scheduler isolation and must remain confined to the isolated development proof. Verify equal physical GPU UUIDs before transferring handles.
+11. Existing Qwen3.5-0.8B weights were observed at /scratch/models/Qwen3.5-0.8B on s3prn9j4. Reverify live state before use.
+12. The decisive proof should record pod UID, node, image digest, container IDs, distinct PIDs, distinct PID namespace inodes, equal GPU UUIDs, the handle digest, a post-start nonce, unchanged parameter data_ptr, unchanged shape and dtype, exact changed indices, bitwise unchanged other elements, and successful generation afterward.
+13. Add a reload_weights trap for the proof so any fallback full reload fails closed.
+14. Commit every logical change, attach all required note sections, then run a fresh critic family before making the next edit.
+
+## Codebase Discoveries
+1. vLLM v0.25.1 already has the HTTP lifecycle endpoints /start_weight_update, /update_weights, and /finish_weight_update. A new route is probably unnecessary.
+2. IPCWeightTransferEngine already performs base64 pickle decoding, physical GPU UUID selection, rebuild_cuda_tensor, and packed request handling.
+3. SparseNCCLWeightTransferEngine already contains runtime-parameter validation and the flat index_copy_ patch primitive.
+4. WeightTransferConfig accepts registered backend names, so adding a sparse_ipc factory registration may avoid configuration schema changes.
+5. The existing VIME update_weight_from_tensor path already demonstrates CUDA IPC producer handle generation and lifetime management.
+6. Qwen3.5 runtime uses packed parameters for QKV, gate/up, linear-attention QKVZ, and BA. A complete model delta needs runtime name and packed-offset mapping. A one-parameter proof can avoid that mapping by selecting a direct parameter.
+7. The current branch inherited the disk-delta proof. Its checkpoint receiver is much larger than the prospective sparse IPC mechanism and still ends in a full reload.
+8. The NVIDIA device plugin allocates by UUID. With sharing disabled, ordinary pod containers cannot request the same physical GPU allocation.
+9. The current apply_sparse_ipc implementation imports only small producer-owned patch tensors. It never exports or shares target vLLM parameter storage.
+
+## Open Questions
+1. Should the next commit remove this VIME-local helper entirely and implement sparse_ipc inside the existing vLLM patch?
+2. Can the privileged sidecar approach pass cluster admission and expose the same physical GPU UUID as the resource-owning vLLM container?
+3. Does the vLLM IPC receive path keep imported tensor storage alive through the final device synchronization in every executor mode?
+4. What is the exact smallest sidecar process and wire payload for the one-parameter proof?
+5. Which direct Qwen3.5-0.8B runtime parameter should the live proof mutate after inspecting actual model.named_parameters() output?
+6. How should the proof expose before-and-after parameter values, data_ptr, and unchanged-element evidence without adding a permanent debug API?
+7. After the one-parameter proof, what is the smallest Qwen3.5-specific mapping needed to consume the existing VIME disk delta and update all changed runtime parameters?
+8. What sparse update latency and full reload latency will the same pod, model, and GPU produce under repeated measurement?
