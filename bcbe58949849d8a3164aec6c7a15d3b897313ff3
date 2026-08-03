@@ -1,0 +1,156 @@
+## Conversation
+The user asked for an end-to-end, speed-of-light proof of sparse delta synchronization on top of PR 360. The user authorized development Pods in Kubernetes context inference-dev-eu-n-04a, the k3-k8s remote BuildKit builder, the private registry available to the default namespace, and node-local NVMe scratch. The user explicitly requested incremental commits and a new family of harsh but fair critic agents after every commit. Those critics must prioritize deleting or simplifying changed lines while preserving functional correctness. The user does not require comments or unit tests for this proof.
+
+Earlier commits on this branch added and proved a sparse CUDA IPC backend directly between two containers. Commit 3e308435 was the last reviewed proof-harness commit. Its live proof established that sparse_ipc mutates selected values in an existing vLLM parameter without changing data_ptr, without running dense load_weights, and without restarting vLLM. This commit is the first integration from that proven receiver into VIME's normal colocated UpdateWeightFromTensor path.
+
+The immediate goal of this commit is intentionally narrow. It supports unquantized Qwen3.5, colocated inference, one GPU per vLLM engine, no MTP, and the existing packed CUDA IPC request. It does not claim general model support, tensor parallel support, pipeline parallel support, quantized support, MTP support, remote sparse NCCL support, or performance improvement. Those claims require later live verification.
+
+## Actions
+1. Read git history and notes through commit 3e308435 before editing.
+2. Read the exact current implementations of UpdateWeightFromTensor, MegatronTrainRayActor updater selection, VLLMEngine backend selection, argument validation, packed CUDA IPC production, and the branch's SparseIPCWeightTransferEngine.
+3. Read the exact pinned vLLM v0.25.1 source at commit 752a3a504485790a2e8491cacbb35c137339ad34.
+4. Read IPCWeightTransferEngine.receive_weights, packed_ipc_consumer, unpack_tensor, SparseNCCLWeightTransferEngine._apply_patch, and the Qwen3.5 model loader mappings.
+5. Confirmed that packed IPC preserves tensor order, names, shapes, and dtypes, including duplicate names and mixed int32/BF16/FP32 tensors.
+6. Confirmed that VIME already packs arbitrary named tensors into one CUDA byte buffer and retains that producer allocation through the synchronous Ray and HTTP response.
+7. Confirmed that no new endpoint, request dataclass, engine adapter method, updater class, or transport abstraction is needed.
+8. Confirmed that Qwen3.5 maps Hugging Face model.language_model.* names to runtime language_model.model.* names and maps lm_head.weight to language_model.lm_head.weight.
+9. Confirmed from pinned vLLM source that Qwen3.5 fuses q/k/v into qkv_proj, gate/up into gate_up_proj, in_proj_qkv/z into in_proj_qkvz, and in_proj_b/a into in_proj_ba.
+10. Rechecked live Qwen3.5-0.8B checkpoint shapes through default/vime-sparse-ipc-proof in explicit context inference-dev-eu-n-04a. in_proj_a and in_proj_b are both shape (16, 1024). in_proj_qkv is (6144, 1024). in_proj_z is (2048, 1024).
+11. Rechecked on the live GPU that torch.index_select accepts int32 CUDA indices.
+12. Changed _validate_update_weight_args so delta remains rejected except for colocated, nccl-selected, one-GPU-per-engine, non-MTP configurations.
+13. Preserved the existing test's rejection behavior for incomplete or unsupported delta namespaces by using getattr for rollout_num_gpus_per_engine and enable_mtp_training.
+14. Updated the CLI help to state that delta mode can use CUDA IPC when colocated and removed the inaccurate pinned-memory claim.
+15. Changed MegatronTrainRayActor so non-colocated delta still selects UpdateWeightFromDiskDelta, while colocated delta falls through to UpdateWeightFromTensor.
+16. Changed colocated vLLM server configuration to select sparse_ipc only when update_weight_mode is delta. Full mode still selects ipc.
+17. Added a Qwen3.5 fused-shard mapping table with nine source patterns.
+18. Added a CPU snapshot dictionary keyed by Hugging Face tensor name.
+19. Added a tensor-size dictionary keyed by Hugging Face tensor name for flat fused offsets.
+20. Rejected sparse delta construction for non-Qwen3.5 model names and nonempty quantization configurations.
+21. Added _make_sparse_updates to flatten each emitted Hugging Face tensor.
+22. The first synchronization emits every flat index and every value. This preserves VIME's existing initial actor-to-rollout synchronization guarantee instead of assuming the startup checkpoint is already authoritative.
+23. Later synchronizations compare CPU byte views. This detects bit changes exactly and treats unchanged NaN bit patterns as unchanged.
+24. Later synchronizations emit only changed int32 flat indices and replacement values.
+25. The mapper changes Hugging Face names to exact runtime names and adds flat offsets for fused shards.
+26. q/k/v offsets use the previously observed q and k shard sizes.
+27. gate/up offsets use the gate shard size.
+28. qkv/z offsets use the qkv shard size.
+29. b/a offsets use b before a in runtime storage. The raw Megatron iterator sorts in_proj_a before in_proj_b, so the initial a offset uses the verified equal a/b size. Later updates use the recorded b size.
+30. Each sparse parameter update is represented as two adjacent entries with the same runtime name: one int32 index tensor followed by one value tensor.
+31. Reused _build_packed_ipc_update_info unchanged to concatenate all pairs into the existing packed CUDA IPC allocation.
+32. Changed the pending request tuple to retain candidate CPU snapshots with the CUDA allocation references.
+33. Advanced snapshots only after every Ray update reference in the drained batch succeeds and the slot barrier completes.
+34. If an update fails ambiguously after mutation, the old snapshot remains. A retry sends absolute replacement values again, so the sparse update remains idempotent.
+35. Removed SparseIPCWeightTransferEngine's packed-input rejection.
+36. Changed SparseIPCWeightTransferEngine to accept any even-length sequence of adjacent index/value pairs.
+37. The receiver validates pair names, parameter existence, bounds, and strictly increasing indices for every pair before applying any pair.
+38. The receiver converts each value tensor to the live parameter dtype. This is necessary because Qwen3.5 linear_attn.norm is FP32 in the checkpoint but BF16 in the live unquantized vLLM model.
+39. The receiver then reuses SparseNCCLWeightTransferEngine._apply_patch for metadata checks and in-place index_copy_.
+40. Preserved the existing sparse start and finish no-op methods and their world_size == 1 restriction.
+41. Updated docker/patch/latest/vllm.patch instead of adding vendored vLLM files.
+42. Ran git apply --check for the complete patch against clean exact vLLM v0.25.1. It passed.
+43. Ran Ruff on all four changed VIME Python files. It returned All checks passed.
+44. Ran py_compile on all four changed VIME Python files. It passed.
+45. Ran Ruff on the generated patched ipc_engine.py. It returned All checks passed.
+46. Ran py_compile on the generated patched ipc_engine.py. It passed.
+47. Ran git diff --check in both the VIME worktree and the patched vLLM scratch worktree. Both passed.
+48. Ran PYTHONPATH=. pytest -q tests/test_megatron_argument_validation.py -k update_weight_delta_disabled. The selected test passed.
+49. Ran an AST-isolated producer smoke with q/k/v, a-before-b, direct norm, and lm_head tensors.
+50. The producer smoke verified first-sync full indices, fused offsets, direct names, no-change suppression, and a one-element k delta.
+51. Ran an AST-isolated receiver smoke with two parameters, mixed source dtypes, and one packed batch.
+52. The receiver smoke verified multi-pair application, target-dtype casting, and all-pair bounds preflight before mutation.
+53. Staged only docker/patch/latest/vllm.patch and the four VIME files listed in this commit.
+54. Ran git diff --cached --check. It passed.
+55. Verified the staged diff contains 103 additions and 28 deletions across five files, a net increase of 75 lines.
+56. Created commit bcbe5894 with message feat: enable colocated sparse IPC deltas.
+57. No Kubernetes object, container image, registry tag, remote Git branch, or GitHub pull request was changed by this commit.
+
+## Errors & Mistakes
+1. The first local pytest invocation omitted PYTHONPATH=. It failed before collecting the target behavior with ModuleNotFoundError: No module named 'vime'. Re-running the exact test with PYTHONPATH=. passed. This repository requires that invocation form from this checkout.
+2. A first AST producer smoke could not find _make_sparse_updates because the VIME worktree unexpectedly returned to the clean 3e308435 state while four old read-only explorer agents were still open. The source inspection showed the method absent, and git status was clean. The vLLM scratch edit remained intact.
+3. The main agent stopped and closed all four old explorer agents before reapplying the VIME changes. The complete VIME patch was then reapplied, re-inspected, and all validation reran successfully. No user change was lost because the isolated worktree was clean before this commit and only the current scoped edits had disappeared.
+4. The first draft of _make_sparse_updates computed fused values after adding the runtime offset and used a locals-based offset reversal. That was unnecessarily fragile. It was replaced before commit by selecting values with source-local indices first and adding the fused offset only to transmitted indices.
+5. The first draft always index_selected the first full synchronization. That created an unnecessary second full value allocation before packing. It was replaced before commit by reusing the flat source tensor on the first synchronization.
+6. The original CLI help claimed a pinned-CPU snapshot. This implementation uses ordinary CPU tensors. The help now says CPU snapshot.
+7. Local imports of the complete update_weight_from_tensor module are unavailable because the host lacks Megatron. Producer behavior was therefore validated through AST extraction. Exact image-level imports remain a required next gate.
+8. The existing standalone live sparse proof measured one cold four-element update at about 2460 ms. That value is correctness evidence only and is not a performance result for this commit.
+
+## Dead Ends
+1. Adding a new /update_sparse_weights endpoint was rejected. The existing /update_weights route already dispatches to the configured transfer engine.
+2. Adding a new Ray adapter method for unpacked tensors was rejected. Allowing the sparse receiver to consume VIME's existing packed request is smaller.
+3. Sending one HTTP request per parameter was rejected. It would add adapter code and amplify request latency.
+4. Adding a new updater class was rejected. Colocated delta can reuse UpdateWeightFromTensor with one conditional transform.
+5. Reusing disk /pull_weights for the fast path was rejected. That path materializes a checkpoint and still invokes a complete vLLM reload.
+6. Calling model.load_weights with changed Hugging Face tensors was rejected. It still enters loader logic and does not preserve a minimal selective in-place path.
+7. Keeping a model-sized snapshot on GPU was rejected because colocated training and inference are already GPU-memory constrained.
+8. Silently seeding the first CPU snapshot without sending weights was rejected. VIME promises an initial actor-to-rollout synchronization.
+9. Numeric tensor comparison was rejected because unchanged NaNs compare unequal. Byte-view comparison is exact.
+10. General model mapping was rejected for this proof. Runtime names and packed layouts are model-specific.
+11. TP, PP, quantization, MTP, and mixed colocated/remote engine support were rejected as speculative scope.
+12. Adding tests or comments was not required by the user. The commit uses executable smoke checks without adding test files.
+
+## Hints for Future Agents
+1. Before changing this commit, read this note and the notes on 552e93ea, eac8b80f, 4676f2bf, 8e4eec7d, and 3e308435.
+2. Spawn a fresh critic family immediately after this commit and before building an image. Append every critic verdict to this note.
+3. Critics must inspect commit bcbe5894, not an unstaged worktree.
+4. Keep all critic agents read-only. Close them before editing because old explorer sessions appeared to race with the shared checkout.
+5. The exact supported route is --update-weight-mode delta --update-weight-transport nccl --colocate --rollout-num-gpus-per-engine 1 with MTP disabled.
+6. The exact supported model family for this proof is unquantized Qwen3.5.
+7. Do not claim support for Qwen3.5-MoE. The string guard permits the family name, but the fused expert mapping has not been implemented or tested. A critic should decide whether to narrow this guard further before image build.
+8. The default raw Megatron-to-HF iterator is the validated source order. Bridge-mode ordering has not been verified.
+9. The initial in_proj_a offset fallback depends on Qwen3.5 in_proj_a and in_proj_b having equal element counts. Qwen3.5-0.8B was verified live.
+10. _delta_sizes is shape metadata. It can remain advanced after a failed send because model shapes are static.
+11. _delta_snapshot is semantic state. It must advance only after successful Ray acknowledgement and the slot barrier.
+12. The sparse wire remains absolute overwrite values. Retrying an already applied update is safe.
+13. The packed wire sequence is name/indices, same-name/values, repeated for each source tensor.
+14. Values are selected before fused offsets are added to indices.
+15. The vLLM receiver casts values to param.dtype before calling the shared sparse patch method.
+16. The receiver's min, max, and ordering checks call item() and synchronize the GPU for each pair. Measure this cost. Removing those checks may be a valid proof-only reduction only after the trusted producer and full mapping are live-verified.
+17. The next image must include both this VIME commit and the regenerated vLLM patch. The previous immutable image digest does not contain this commit.
+18. Run an exact image import smoke before creating a training Pod.
+19. Use explicit Kubernetes context inference-dev-eu-n-04a for every cluster command.
+20. Preserve the existing standalone proof Pod until its evidence is no longer needed. It currently occupies one GPU on s3prn9j4.
+21. Capture immutable image digests, Pod UIDs, node names, container imageIDs, CUDA UUIDs, update timings, exact changed counts, and logical payload bytes.
+22. Do not call CUDA IPC payload bytes network bytes. HTTP carries metadata and handles, while the producer allocation is shared.
+23. Compare sparse IPC against full IPC with identical pause, cache, start, finish, and resume boundaries.
+24. Report cold and warm samples separately. Do not generalize a four-element mutation to a normal optimizer step.
+25. If a Ray or HTTP update fails ambiguously, keep inference paused or replace the Pod. Do not assume rollback.
+26. Do not push the Git branch or refs/notes/commits unless the user explicitly asks.
+
+## Codebase Discoveries
+1. VIME's existing packed IPC producer supports duplicate tensor names and mixed dtypes without a schema change.
+2. packed_ipc_consumer returns unpacked views in exact metadata order.
+3. One packed request can therefore carry every sparse index/value pair for a chunk.
+4. SparseIPCWeightTransferEngine only needs to override _load_weights. The base class reconstructs both packed and unpacked IPC allocations.
+5. Qwen3.5 runtime parameter names differ from Hugging Face checkpoint names even at TP=1.
+6. Qwen3.5 uses four relevant packed module families: qkv_proj, gate_up_proj, in_proj_qkvz, and in_proj_ba.
+7. Flat offsets are sufficient for those packed modules at TP=1 because live checkpoint-to-runtime comparisons proved concatenated storage order.
+8. Raw Megatron parameter metadata is sorted by Megatron parameter name.
+9. That ordering places in_proj_a before in_proj_b even though vLLM stores b before a.
+10. Qwen3.5-0.8B in_proj_a and in_proj_b have equal element counts, so the initial a offset is derivable without waiting for b.
+11. Qwen3.5 checkpoint linear_attn.norm is FP32 while the live vLLM parameter is BF16.
+12. Receiver-side target-dtype casting is therefore required even for an unquantized model.
+13. A CPU byte-view comparison detects exact element changes without NaN false positives.
+14. A changed-element mask can be built on CPU, transferred as int32 indices, and used directly by CUDA index_select.
+15. The current local PyTorch CUDA build accepts int32 indices in index_select.
+16. VIME's pending CUDA allocation lifetime can also carry candidate CPU snapshots without a second queue.
+17. Batched snapshot commit after Ray acknowledgement makes absolute sparse retries idempotent.
+18. Full mode still follows the old tuple path semantically; its pending tuple only carries an empty snapshot dictionary.
+19. The argument validator is the first runtime scope fence. SparseNCCLWeightTransferEngine.start_weight_update independently enforces vLLM world_size == 1.
+20. Existing --vllm-config overrides are applied after default backend selection, so a user could still override the backend. End-to-end recipes should not do so for this proof.
+
+## Open Questions
+1. Will harsh critics identify a safe reduction below the current net 75 lines?
+2. Should the model guard reject Qwen3.5-MoE explicitly before image build?
+3. Should delta mode reject megatron_to_hf_mode=bridge until its source order is verified?
+4. Does every Qwen3.5-0.8B emitted Hugging Face tensor map to an existing contiguous live runtime parameter?
+5. Does the complete first synchronization fit the colocated GPU memory envelope when indices add four bytes per model element?
+6. Will first-sync all-index overhead require a temporary baseline-seeding mode for the demonstration, or can the small model complete directly?
+7. Will packed CUDA IPC reconstruct alternating int32 and BF16/FP32 views correctly across the real two-container boundary?
+8. Will receiver target-dtype casting preserve expected Qwen3.5 values for every FP32 checkpoint tensor?
+9. What percentage of elements change after one real optimizer step?
+10. How much time does CPU snapshot creation and byte comparison add?
+11. How much time do per-pair receiver bounds and ordering synchronizations add?
+12. What are warm median and p95 paused-window and total-sync times for sparse IPC versus full IPC?
+13. Can the smallest end-to-end VIME job run with one GPU, or does the current orchestration require more colocated engines even when each engine uses one GPU?
+14. Which existing host NVMe checkpoint and dataset artifacts can be reused without downloading?
+15. Does the k3-k8s builder still have the prior immutable base layers cached?
