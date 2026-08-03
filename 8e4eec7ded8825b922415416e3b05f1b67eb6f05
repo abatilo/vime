@@ -162,3 +162,51 @@ Commit 4676f2bf added the first two-container proof harness. Six fresh critics r
 10. Will the sidecar exit code be zero after printing evidence?
 11. What further safe deletions, if any, will the next critic family identify?
 12. Will the first live run expose a runtime or cluster condition not visible to static checks?
+
+## Critic Review After Commit
+Six new harsh critics reviewed commit 8e4eec7d before deployment. They covered reload proof semantics, CUDA IPC lifetime, Kubernetes security, line minimization, first-run risks, and a complete source trace. No critic edited files or mutated the cluster.
+
+The gate confirmed:
+1. The pinned successful vLLM path is genuinely sparse.
+2. HTTP IPC reconstructs only the int32 index tensor and BF16 value tensor.
+3. SparseIPCWeightTransferEngine._load_weights dispatches to SparseNCCLWeightTransferEngine._apply_patch.
+4. The only parameter mutation is index_copy_.
+5. The base transfer engine synchronizes before returning.
+6. Producer tensors remain contiguous and alive through a normal synchronous response.
+7. Loopback, shared /dev/shm, runtimeClassName nvidia, one vLLM GPU, and a privileged no-GPU-request sidecar remain technically viable for this cluster.
+8. No live GPU evidence exists yet. Deployment remains gated.
+
+Required changes accepted:
+1. Compare selected BF16 bit patterns rather than numeric inequality. NaN is numerically unequal to itself and can otherwise produce a false changed-value assertion.
+2. Replace the broad reload monkeypatch with exact runtime structural attestation.
+3. Prove the transfer engine type is exactly SparseIPCWeightTransferEngine.
+4. Prove the transfer engine model object is the same object returned by GPUWorker.get_model.
+5. Record the resolved start_weight_update, _load_weights, and finish_weight_update function qualnames.
+6. Compare those runtime method identities with the exact expected sparse methods.
+7. Bind the mounted proof source to auditable evidence with a source SHA-256 from both processes.
+8. Bind the ConfigMap name to the committed proof.py content hash and verify its live data before Pod creation.
+9. Require a nonempty completion choice and a terminal finish_reason after resume.
+10. Print structured mutation evidence before resume so a later resume or generation failure cannot hide a successful sparse mutation.
+11. Disable ServiceAccount token automount because neither privileged container needs a Kubernetes credential.
+12. Use a hostname nodeSelector instead of nodeName so the scheduler checks GPU availability and node conditions.
+13. Narrow hostPath exposure to the exact Qwen3.5-0.8B directory.
+
+Safe deletions accepted:
+1. Inline the single fixed proof parameter and remove its three-line environment block.
+2. Remove expected_sha256 because full byte equality already establishes equality with after_sha256.
+3. Remove the sidecar numeric PID because PID namespace identity is the relevant process-boundary evidence.
+4. Remove the redundant explicit target bounds assertion because the immediately following indexed read fails before allocation or transmission.
+5. Remove pretty-printed JSON indentation to make each evidence record one parseable log line.
+
+Findings deliberately rejected or deferred:
+1. One critic claimed the reload trap would reject the proof's own start_weight_update because SparseIPCWeightTransferEngine inherits dense IPC lifecycle methods. This is factually wrong for the pinned image. ipc_engine.py lines 506-508 explicitly assign SparseNCCLWeightTransferEngine.start_weight_update and finish_weight_update, which are sparse no-ops. Start and finish calls remain mandatory because GPUWorker enforces update session state.
+2. Removing start_weight_update and finish_weight_update was rejected. /update_weights requires an active session.
+3. Removing all lifecycle timings was rejected. The user explicitly wants later delta versus full update speed measurements.
+4. Removing pre-update generation was rejected. The user previously requested prompt and verification requirements, and before/after generation is useful baseline evidence.
+5. Removing one worker evidence copy was rejected. Before and after records make the unchanged object identity auditable outside the process.
+6. Removing the served model name was rejected. One explicit short ID keeps both generation requests stable.
+7. A Kustomize generator file was not accepted. A content-hash ConfigMap name and live data hash provide the same source binding without another committed artifact.
+8. The privileged sidecar's access to all node GPUs is an acknowledged proof-only security tradeoff. This cluster does not offer a device-plugin mechanism for two containers to receive the same exclusive GPU. The sidecar selects exactly the worker UUID in code. The node and namespace are user-authorized development scope.
+9. The final VIME production and publication integration remains a later task. This direct synthetic four-element proof intentionally validates transport and in-place application first.
+
+The next commit must implement the accepted corrections, remove the accepted redundant lines, run static checks, attach a verbose note, and receive another fresh critic family before the first live Pod replacement.
