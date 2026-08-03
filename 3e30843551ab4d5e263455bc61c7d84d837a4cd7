@@ -209,3 +209,19 @@ Additional live preflight evidence:
 10. All four replacement values have different BF16 bit patterns.
 
 Deployment is now authorized by the critic gate. The live procedure must create and verify the ConfigMap, recheck the old Pod identity, delete only that standalone Pod, wait for absence, create the reviewed proof Pod, and capture all acceptance evidence.
+
+## Live Kubernetes Proof
+
+The reviewed proof ran on 2026-08-03 in Kubernetes context inference-dev-eu-n-04a, namespace default, on node s3prn9j4. The proof Pod was default/vime-sparse-ipc-proof with UID 3912fc77-53ce-4019-ae4c-98c7f68d437b. The exact ConfigMap was default/vime-sparse-ipc-proof-03fc68c21cd2 with UID 02e16a06-427e-4795-8027-990166686fda and source SHA-256 03fc68c21cd2d98e99c0a4930e1b7c41505f1195bc53ab80dd80871284dbe364.
+
+Both containers resolved to the immutable image cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-poc@sha256:1fd64c51f40d5e0741e56f3eb730e8306197ebad638d6a00978867fbb4067441. The sidecar terminated with exit code 0 and no restart. The vllm container remained running with no restart.
+
+The worker reported backend evidence [true, true, "SparseNCCLWeightTransferEngine.start_weight_update", "SparseIPCWeightTransferEngine._load_weights", "SparseNCCLWeightTransferEngine.finish_weight_update"]. Both snapshots used the same model object and the sparse IPC backend. The worker and sidecar reported the same physical CUDA UUID f8baf222-66a7-8801-b21d-0ed1836b9988. They reported different PID namespaces, pid:[4026549162] and pid:[4026549165], which confirms distinct containers. The worker parameter allocation retained data_ptr 269181133937152 before and after the update.
+
+The proof changed indices [0, 17, 511, 1023] in language_model.model.layers.0.input_layernorm.weight. The BF16 values changed from [1.0, 0.373046875, 0.208984375, 0.17578125] to [1.125, 0.498046875, 0.333984375, 0.30078125]. The full raw tensor SHA-256 changed from 032420ad60956b0e62b5f4afbfc3a51a7148c79946f746ea4eb6b0ceb6c67e37 to c14788f595cbafc30c8e0debc78f481566a3488fff3fa6837374ae6e46867af9. The sidecar compared the complete raw tensor bytes, not only the selected positions.
+
+The vLLM log recorded successful HTTP 200 responses for /pause, /start_weight_update, /update_weights, /finish_weight_update, /collective_rpc, /resume, and the post-update /v1/chat/completions request. Inference returned "The capital of France is **Paris**." before and after the update, with a non-null finish_reason.
+
+Observed one-shot timings were pause 24.98 ms, start 1.55 ms, update 2460.46 ms, finish 2.26 ms, resume 1.35 ms, and post-update generation 245.02 ms. These values demonstrate the execution path only. They are not a speed claim because the run includes first-use CUDA IPC and Python serialization overhead and has no full-reload baseline.
+
+No source change followed this proof. The live result validates the exact reviewed commit and image.
