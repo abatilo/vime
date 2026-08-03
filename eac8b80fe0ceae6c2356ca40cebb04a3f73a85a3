@@ -119,3 +119,24 @@ Operational requirements remain:
 8. Keep generation paused and replace the pod after ambiguous failure.
 
 The ordinary Dockerfile defaults to a mutable VIME main checkout and a mutable base tag. A full build would require a remote VIME commit. The selected build path avoids both issues: use the already verified immutable VIME image digest as the base, then apply only the two sparse IPC vLLM file hunks from the reviewed patch. No critic edited project files.
+
+## Image Build Evidence
+After the critic gate, the k3-k8s ARM64 BuildKit builder built a derivative image from immutable base cw598e.registry.cwcr.cloud/dev/abatilo/vime-delta-poc@sha256:13a921347ded406727454e8c32760d847aae9b1ea16b5ca104c9c50b4546f0a0.
+
+The derivative build applied only:
+1. vllm/distributed/weight_transfer/factory.py
+2. vllm/distributed/weight_transfer/ipc_engine.py
+
+git apply reported both patches applied cleanly. The build ran py_compile and then imported the exact generated classes. The exact success output was:
+sparse_ipc registration/import smoke: PASS
+
+The image was pushed as:
+cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-poc:eac8b80f
+
+The immutable image index digest is:
+sha256:1fd64c51f40d5e0741e56f3eb730e8306197ebad638d6a00978867fbb4067441
+
+The ARM64 manifest digest is:
+sha256:51a42497962f3e151155d656e17a391215951aab0ea3f754bd7addb5ebf19966
+
+The build used the existing verified image because the full Dockerfile clones a remote VIME commit and would rebuild expensive dependencies. The one-layer derivative avoids an unrelated VIME source change and tests the exact sparse backend intended for the first live proof.
