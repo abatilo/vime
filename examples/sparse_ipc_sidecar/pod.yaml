@@ -7,7 +7,6 @@ spec:
   nodeName: s3prn9j4
   runtimeClassName: nvidia
   restartPolicy: Never
-  terminationGracePeriodSeconds: 5
   imagePullSecrets:
     - name: cw598e-pull
   containers:
@@ -17,22 +16,17 @@ spec:
       args:
         - >-
           exec vllm serve /scratch/models/Qwen3.5-0.8B
-          --host 0.0.0.0
-          --port 8000
+          --host 127.0.0.1
           --served-model-name sparse-ipc-proof
           --dtype bfloat16
-          --tensor-parallel-size 1
           --max-model-len 2048
           --gpu-memory-utilization 0.5
           --enforce-eager
-          --trust-remote-code
           --weight-transfer-config '{"backend":"sparse_ipc"}'
           --worker-extension-cls proof.SparseIPCProofExtension
       env:
-        - name: PROOF_CONTAINER
-          value: vllm
         - name: PYTHONPATH
-          value: /proof-code:/root/vime
+          value: /proof-code
         - name: VLLM_ALLOW_INSECURE_SERIALIZATION
           value: "1"
         - name: VLLM_SERVER_DEV_MODE
@@ -40,44 +34,25 @@ spec:
       resources:
         limits:
           nvidia.com/gpu: "1"
-        requests:
-          nvidia.com/gpu: "1"
       volumeMounts:
         - name: model
-          mountPath: /scratch/models/Qwen3.5-0.8B
-          subPath: Qwen3.5-0.8B
+          mountPath: /scratch/models
           readOnly: true
         - name: proof-code
           mountPath: /proof-code
-          readOnly: true
-        - name: proof-output
-          mountPath: /proof
         - name: shm
           mountPath: /dev/shm
     - name: sidecar
       image: cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-poc@sha256:1fd64c51f40d5e0741e56f3eb730e8306197ebad638d6a00978867fbb4067441
       command: [python, /proof-code/proof.py]
       env:
-        - name: NVIDIA_DRIVER_CAPABILITIES
-          value: compute,utility
-        - name: NVIDIA_VISIBLE_DEVICES
-          value: all
-        - name: PROOF_CONTAINER
-          value: sidecar
-        - name: PROOF_IMAGE
-          value: cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-poc@sha256:1fd64c51f40d5e0741e56f3eb730e8306197ebad638d6a00978867fbb4067441
         - name: PROOF_PARAMETER
           value: language_model.model.layers.0.input_layernorm.weight
-        - name: PYTHONPATH
-          value: /proof-code:/root/vime
       securityContext:
         privileged: true
       volumeMounts:
         - name: proof-code
           mountPath: /proof-code
-          readOnly: true
-        - name: proof-output
-          mountPath: /proof
         - name: shm
           mountPath: /dev/shm
   volumes:
@@ -88,9 +63,6 @@ spec:
     - name: proof-code
       configMap:
         name: vime-sparse-ipc-proof
-    - name: proof-output
-      emptyDir: {}
     - name: shm
       emptyDir:
         medium: Memory
-        sizeLimit: 16Gi
