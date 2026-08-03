@@ -321,3 +321,47 @@ index 03433ed75..457e36de3 100644
 +        self._select_weight_update_target(is_draft)
          self.weight_transfer_engine.start_weight_update()
          self._weight_update_active = True
+diff --git a/vllm/distributed/weight_transfer/factory.py b/vllm/distributed/weight_transfer/factory.py
+index a253363d7..0f3444748 100644
+--- a/vllm/distributed/weight_transfer/factory.py
++++ b/vllm/distributed/weight_transfer/factory.py
+@@ -129,0 +130,6 @@ WeightTransferEngineFactory.register_engine(
++WeightTransferEngineFactory.register_engine(
++    "sparse_ipc",
++    "vllm.distributed.weight_transfer.ipc_engine",
++    "SparseIPCWeightTransferEngine",
++)
++
+diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/weight_transfer/ipc_engine.py
+index f1b607089..606068299 100644
+--- a/vllm/distributed/weight_transfer/ipc_engine.py
++++ b/vllm/distributed/weight_transfer/ipc_engine.py
+@@ -30,0 +31,4 @@ from vllm.distributed.weight_transfer.packed_tensor import (
++from vllm.distributed.weight_transfer.sparse_nccl_engine import (
++    SparseNCCLWeightTransferEngine,
++    SparseWeightPatch,
++)
+@@ -276,0 +281,3 @@ class IPCWeightTransferEngine(
++        self._load_weights(weights)
++
++    def _load_weights(self, weights: list[tuple[str, torch.Tensor]]) -> None:
+@@ -496,0 +504,19 @@ class IPCWeightTransferEngine(
++
++
++class SparseIPCWeightTransferEngine(IPCWeightTransferEngine):
++    start_weight_update = SparseNCCLWeightTransferEngine.start_weight_update
++    finish_weight_update = SparseNCCLWeightTransferEngine.finish_weight_update
++
++    def receive_weights(self, update_info: IPCWeightTransferUpdateInfo) -> None:
++        if update_info.packed:
++            raise ValueError("Sparse IPC does not support packed updates")
++        super().receive_weights(update_info)
++
++    def _load_weights(self, weights: list[tuple[str, torch.Tensor]]) -> None:
++        if len(weights) != 2 or weights[0][0] != weights[1][0]:
++            raise ValueError("Sparse IPC requires one matching index/value pair")
++        name, indices = weights[0]
++        _, values = weights[1]
++        SparseNCCLWeightTransferEngine._apply_patch(
++            self, SparseWeightPatch(name, indices, values)
++        )
