@@ -151,3 +151,61 @@ Commits 552e93ea and eac8b80f added and corrected the native sparse_ipc vLLM bac
 10. What update latency will the four-element proof measure?
 11. What additional lines, if any, will the mandatory critic swarm identify as removable without weakening proof validity?
 12. What is the smallest VIME trainer seam for emitting sparse index/value pairs after the direct transport proof passes?
+
+## Critic Review After Commit
+Six fresh harsh critics reviewed commit 4676f2bf before any deployment. They separately covered Python and PyTorch behavior, Kubernetes and NVIDIA runtime behavior, changed-line minimization, proof validity, failure sequencing, and exact vLLM source contracts. No critic edited files or mutated the cluster.
+
+The critic gate accepted the core architecture:
+1. The existing vLLM HTTP IPC sender matches the sparse_ipc receiver contract.
+2. The sender retains strong CUDA tensor references through the synchronous response.
+3. Physical GPU UUID routing is correct.
+4. The receiver rewrites the serialized logical device index to its own local device index.
+5. BF16 raw bytes round-trip through uint8 views, base64, and torch.frombuffer.
+6. The pause, start, update, finish, verify, and resume success sequence is correct.
+7. The receiver synchronizes before returning from /update_weights.
+8. The exact full-parameter byte comparison is a strong selected-element and unchanged-element proof.
+9. Shared /dev/shm, one device-plugin GPU for vLLM, a privileged sidecar, and no sidecar GPU request remain the smallest viable container topology.
+10. The proof fails safely before pausing if the sidecar cannot find the worker's physical GPU UUID.
+
+The critics found these changes required before deployment:
+1. Bind vLLM to 127.0.0.1 instead of 0.0.0.0. Development RPC and insecure pickle routes must remain pod-local.
+2. Require all four replacement BF16 values to differ from their originals. The current assertion only requires one difference.
+3. Preserve CUDA producer allocations after an ambiguous timeout or connection loss. Do not let the sidecar exit while the receiver might still open or use exported handles.
+4. Add runtime evidence that the active transfer engine is SparseIPCWeightTransferEngine.
+5. Add a dense reload trap. Unchanged data_ptr alone does not exclude a dense param.data.copy_ reload or layerwise reload.
+6. Compare post-update CUDA UUID with the pre-update UUID.
+7. Preserve before and after worker identity in final evidence instead of storing only the after state.
+8. Handle a successful endpoint with an empty response body before attempting JSON decode. The currently used routes return JSON in this vLLM revision, but the one-line guard removes a brittle assumption.
+9. Create ConfigMap default/vime-sparse-ipc-proof from proof.py before creating the Pod. This is a deployment prerequisite rather than duplicated committed source.
+10. Treat a nonzero sidecar exit as a tainted proof pod and delete it. Do not accept or reuse it.
+
+The critics identified these safe line reductions:
+1. Remove self-reported PROOF_IMAGE evidence. Capture actual Kubernetes imageID values externally.
+2. Remove self-reported PROOF_CONTAINER markers. Distinct PID namespaces prove the process boundary.
+3. Remove sidecar NVIDIA environment entries because the immutable image config already defines NVIDIA_VISIBLE_DEVICES=all and NVIDIA_DRIVER_CAPABILITIES=compute,utility.
+4. Remove the sidecar PYTHONPATH. Executing /proof-code/proof.py places /proof-code on sys.path.
+5. Reduce the vLLM PYTHONPATH to /proof-code.
+6. Remove --trust-remote-code because exact vLLM v0.25.1 implements Qwen3.5 natively.
+7. Remove the duplicate GPU requests block. Kubernetes derives the request from the extended-resource limit.
+8. Remove terminationGracePeriodSeconds.
+9. Remove the shared-memory sizeLimit.
+10. Remove redundant readOnly fields from ConfigMap mounts.
+11. Mount the host model parent directly and remove subPath.
+12. Remove the proof-output volume and file write if stdout is retained and captured immediately.
+13. Remove /v1/models discovery and use the declared served model ID.
+14. A majority considered pre-update generation, most timings, hashes, hostname, and payload byte count removable. These are optional cuts and must be weighed against audit value.
+15. Keep full-byte comparison, physical UUID matching, PID namespace separation, immutable image digest, shared /dev/shm, producer synchronization, update lifecycle ordering, and post-update generation.
+
+Additional live checks performed during the critic gate:
+1. Kubernetes RuntimeClass nvidia exists and is owned by the NVIDIA GPU operator.
+2. The runtime configuration sets accept-nvidia-visible-devices-envvar-when-unprivileged=false.
+3. The sidecar is privileged, so the runtime can honor its image-level NVIDIA_VISIBLE_DEVICES=all value.
+4. The immutable ARM64 image config was inspected with crane. It defines NVIDIA_VISIBLE_DEVICES=all and NVIDIA_DRIVER_CAPABILITIES=compute,utility.
+5. The NVIDIA device plugin uses UUID device IDs and supports envvar, volume-mount, and CDI-annotation strategies.
+6. The exact model config reports Qwen3_5ForConditionalGeneration and hidden_size 1024.
+7. The checkpoint contains model.language_model.layers.0.input_layernorm.weight. The vLLM runtime mapping is expected to expose language_model.model.layers.0.input_layernorm.weight.
+8. The existing pod default/vime-delta-poc is standalone, has UID 49f2a777-d02b-4387-8e0b-39041666dc18, and has no owner reference.
+9. Its complete last-applied Pod configuration remains in its annotation, so the old idle development pod can be reconstructed if needed.
+10. Two exploratory source agents independently confirmed the route gate, extension contract, and smallest later VIME integration seam.
+
+The deployment remains gated. The next change must resolve the required issues, remove the consensus redundancies, run static checks, commit, attach a verbose note, and receive another fresh critic swarm before cluster replacement.
