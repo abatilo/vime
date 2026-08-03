@@ -325,27 +325,58 @@ diff --git a/vllm/distributed/weight_transfer/factory.py b/vllm/distributed/weig
 index a253363d7..0f3444748 100644
 --- a/vllm/distributed/weight_transfer/factory.py
 +++ b/vllm/distributed/weight_transfer/factory.py
-@@ -129,0 +130,6 @@ WeightTransferEngineFactory.register_engine(
+@@ -124,7 +124,13 @@ WeightTransferEngineFactory.register_engine(
+ WeightTransferEngineFactory.register_engine(
+     "ipc",
+     "vllm.distributed.weight_transfer.ipc_engine",
+     "IPCWeightTransferEngine",
+ )
+-
++
 +WeightTransferEngineFactory.register_engine(
 +    "sparse_ipc",
 +    "vllm.distributed.weight_transfer.ipc_engine",
 +    "SparseIPCWeightTransferEngine",
 +)
 +
+ WeightTransferEngineFactory.register_engine(
 diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/weight_transfer/ipc_engine.py
-index f1b607089..606068299 100644
+index f1b607089..b5e71f9c0 100644
 --- a/vllm/distributed/weight_transfer/ipc_engine.py
 +++ b/vllm/distributed/weight_transfer/ipc_engine.py
-@@ -30,0 +31,4 @@ from vllm.distributed.weight_transfer.packed_tensor import (
+@@ -26,8 +26,12 @@ from vllm.distributed.weight_transfer.packed_tensor import (
+ from vllm.distributed.weight_transfer.packed_tensor import (
+     DEFAULT_PACKED_BUFFER_SIZE_BYTES,
+     packed_ipc_consumer,
+     packed_ipc_producer,
+ )
+-
+-
 +from vllm.distributed.weight_transfer.sparse_nccl_engine import (
 +    SparseNCCLWeightTransferEngine,
 +    SparseWeightPatch,
 +)
-@@ -276,0 +281,3 @@ class IPCWeightTransferEngine(
++
++
+ @dataclass
+@@ -275,6 +279,9 @@ class IPCWeightTransferEngine(
+                 weights.append((name, weight))
+-
+-        self.model.load_weights(weights)
+-
++
 +        self._load_weights(weights)
 +
 +    def _load_weights(self, weights: list[tuple[str, torch.Tensor]]) -> None:
-@@ -496,0 +504,19 @@ class IPCWeightTransferEngine(
++        self.model.load_weights(weights)
++
+     def shutdown(self) -> None:
+         pass
+@@ -493,4 +500,29 @@ class IPCWeightTransferEngine(
+             url = f"{args.url}/update_weights"
+             payload = {"update_info": http_fields}
+             response = requests.post(url, json=payload, timeout=300)
+             response.raise_for_status()
 +
 +
 +class SparseIPCWeightTransferEngine(IPCWeightTransferEngine):
@@ -358,10 +389,16 @@ index f1b607089..606068299 100644
 +        super().receive_weights(update_info)
 +
 +    def _load_weights(self, weights: list[tuple[str, torch.Tensor]]) -> None:
-+        if len(weights) != 2 or weights[0][0] != weights[1][0]:
++        (name, indices), (value_name, values) = weights
++        if name != value_name:
 +            raise ValueError("Sparse IPC requires one matching index/value pair")
-+        name, indices = weights[0]
-+        _, values = weights[1]
++        if indices.numel() and (
++            indices.min().item() < 0
++            or indices.max().item() >= self.model.get_parameter(name).numel()
++        ):
++            raise ValueError("Sparse IPC index is out of bounds")
++        if indices.numel() > 1 and torch.any(indices[1:] <= indices[:-1]).item():
++            raise ValueError("Sparse IPC indices must be strictly increasing")
 +        SparseNCCLWeightTransferEngine._apply_patch(
 +            self, SparseWeightPatch(name, indices, values)
 +        )
