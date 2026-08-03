@@ -73,3 +73,33 @@ This commit is deliberately an isolated first substrate. It adds an in-process f
 6. How should the proof expose before-and-after parameter values, data_ptr, and unchanged-element evidence without adding a permanent debug API?
 7. After the one-parameter proof, what is the smallest Qwen3.5-specific mapping needed to consume the existing VIME disk delta and update all changed runtime parameters?
 8. What sparse update latency and full reload latency will the same pod, model, and GPU produce under repeated measurement?
+
+## Critic Review After Commit
+Six fresh read-only critics reviewed commit 65a488e6 before any subsequent edit. The reviewers were Confucius, Rawls, Hegel, Sartre, Euler, and Huygens. All six independently reached the same primary conclusion: delete vime/backends/vllm_utils/sparse_ipc.py in full.
+
+The unanimous blocking findings were:
+1. apply_sparse_ipc has no caller, route, worker hook, or backend registration.
+2. Its custom schema expects N names and 2N handles, but native IPC requires one name per handle.
+3. Its unique-name restriction rejects the adjacent duplicate names required for index/value pairs.
+4. Its shapes are target parameter shapes, while native IPC shapes describe the transmitted patch tensors.
+5. It duplicates insecure pickle parsing, GPU UUID selection, rebuild_cuda_tensor, sparse index_copy_, session control, and final synchronization.
+6. It lacks the existing sparse world_size guard and does not pause generation or clear caches.
+7. The per-parameter torch.any checks add avoidable GPU synchronization points.
+8. Extending this helper would require unnecessary custom routing and worker plumbing.
+
+The reviewers recommended preserving the native wire contract:
+names=[parameter_name, parameter_name], dtype_names=["int32", parameter_dtype], shapes=[[count], [count]], ipc_handles=[indices_handle, values_handle], packed=False.
+
+The reviewers recommended one vLLM-native backend:
+1. Add an overridable _load_weights hook to IPCWeightTransferEngine.
+2. Add SparseIPCWeightTransferEngine beside it.
+3. Reject packed requests.
+4. Require world_size == 1 for the proof.
+5. Pair adjacent imported tensors with equal names.
+6. Reuse SparseNCCLWeightTransferEngine._apply_patch().
+7. Register sparse_ipc in the existing factory.
+8. Reuse /pause, /start_weight_update, /update_weights, /finish_weight_update, and /resume.
+9. Keep the producer tensors alive until the synchronous HTTP acknowledgment.
+10. Share /dev/shm between the containers.
+
+The expected backend change is approximately 30 to 39 upstream source lines, plus one factory registration. No critic edited any file.
