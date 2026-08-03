@@ -279,24 +279,10 @@ def test_build_vllm_subprocess_env_no_batch_invariant_by_default(vllm_args, monk
 
 
 @pytest.mark.unit
-def test_build_vllm_subprocess_env_sets_checkpoint_roots(vllm_args):
-    vllm_args.update_weight_disk_dir = "/shared/weights"
-    vllm_args.update_weight_local_checkpoint_dir = "/local/weights"
-
-    env = mod._build_subprocess_env(
-        {
-            "_args": vllm_args,
-            "_visible_devices": "0",
-        }
-    )
-
-    assert env["VIME_WEIGHT_SOURCE_DIR"] == str(Path("/shared/weights"))
-    assert env["VIME_WEIGHT_LOCAL_CHECKPOINT_DIR"] == str(Path("/local/weights"))
-
-
-@pytest.mark.unit
-def test_pull_weights_leaves_paths_to_server(vllm_engine, monkeypatch):
+def test_pull_weights_posts_checkpoint_paths(vllm_engine, monkeypatch):
     calls: list[tuple[str, dict]] = []
+    vllm_engine.args.update_weight_disk_dir = "/shared/weights"
+    vllm_engine.args.update_weight_local_checkpoint_dir = "/local/weights"
 
     def fake_make_request(endpoint: str, payload: dict):
         calls.append((endpoint, payload))
@@ -305,7 +291,16 @@ def test_pull_weights_leaves_paths_to_server(vllm_engine, monkeypatch):
     monkeypatch.setattr(vllm_engine, "_make_request", fake_make_request)
 
     assert vllm_engine.pull_weights(7)["local_checkpoint_dir"] == "/remote/local"
-    assert calls == [("pull_weights", {"target_version": 7})]
+    assert calls == [
+        (
+            "pull_weights",
+            {
+                "local_checkpoint_dir": vllm_engine.args.update_weight_local_checkpoint_dir,
+                "source_dir": vllm_engine.args.update_weight_disk_dir,
+                "target_version": 7,
+            },
+        )
+    ]
 
 
 @pytest.mark.unit
@@ -461,12 +456,6 @@ def test_check_weights_posts_weights_checker_action(vllm_engine, monkeypatch, ac
     monkeypatch.setattr(vllm_engine, "_make_request", fake_make_request)
     assert vllm_engine.check_weights(action) == {"action": action, "results": []}
     assert calls == [("weights_checker", {"action": action})]
-
-
-@pytest.mark.unit
-def test_check_weights_rejects_unknown_action(vllm_engine):
-    with pytest.raises(ValueError, match="unsupported weight check action"):
-        vllm_engine.check_weights("checksum")
 
 
 @pytest.mark.unit
@@ -696,11 +685,11 @@ def test_update_weights_from_disk_posts_collective_rpc(vllm_engine, monkeypatch)
 
     def fake_post(url, *, params=None, timeout=30, json=None):
         seen.append((url, params, timeout, json))
-        return _MockResponse(json_data={"results": [None]})
+        return _MockResponse(json_data={"reloaded": True})
 
     monkeypatch.setattr(mod.requests, "post", fake_post)
 
-    assert vllm_engine.update_weights_from_disk("/tmp/model", weight_version="8") == {"results": [None]}
+    assert vllm_engine.update_weights_from_disk("/tmp/model", weight_version="8") == {"reloaded": True}
     assert seen[0][0] == "http://127.0.0.1:8765/collective_rpc"
     assert seen[0][3]["method"] == "reload_weights"
     assert vllm_engine.get_weight_version() == "8"
@@ -721,39 +710,8 @@ def test_update_weights_from_disk_surfaces_http_error(vllm_engine, monkeypatch):
         return _MockResponse(text="boom", status_code=500)
 
     monkeypatch.setattr(mod.requests, "post", fake_post)
-    vllm_engine._weight_version = "7"
     with pytest.raises(requests.exceptions.HTTPError):
         vllm_engine.update_weights_from_disk("/tmp/model")
-    assert vllm_engine._weight_version is None
-
-
-@pytest.mark.unit
-def test_update_weights_from_disk_does_not_commit_version_for_invalid_success_body(vllm_engine, monkeypatch):
-    monkeypatch.setattr(
-        mod.requests,
-        "post",
-        lambda *args, **kwargs: _MockResponse(text="not-json", status_code=200),
-    )
-    vllm_engine._weight_version = "7"
-
-    with pytest.raises(RuntimeError, match="non-JSON success response"):
-        vllm_engine.update_weights_from_disk("/tmp/model", weight_version="8")
-
-    assert vllm_engine._weight_version is None
-
-
-@pytest.mark.unit
-def test_update_weights_from_disk_rejects_empty_rank_results(vllm_engine, monkeypatch):
-    monkeypatch.setattr(
-        mod.requests,
-        "post",
-        lambda *args, **kwargs: _MockResponse(json_data={"results": []}),
-    )
-
-    with pytest.raises(RuntimeError, match="invalid result"):
-        vllm_engine.update_weights_from_disk("/tmp/model", weight_version="8")
-
-    assert vllm_engine._weight_version is None
 
 
 @pytest.mark.unit

@@ -114,7 +114,7 @@ class TrainRayActor(RayActor):
         raise NotImplementedError
 
     @abc.abstractmethod
-    def update_weights(self, weight_version: int | None = None):
+    def update_weights(self):
         raise NotImplementedError
 
     @abc.abstractmethod
