@@ -1,0 +1,165 @@
+## Conversation
+The user requires a demonstrable end-to-end sparse CUDA IPC sidecar update with minimal code and a fresh harsh critic family after every commit. Commit 8e4eec7d hardened and reduced the proof harness after the first review gate. A second independent family of six critics reviewed 8e4eec7d before deployment. They found a real BF16 bit-proof gap, requested stronger source binding, and proposed a cleaner runtime path attestation without global monkeypatching.
+
+This commit implements only those accepted pre-deployment changes. It does not create, delete, or modify any live Kubernetes object. The existing idle vime-delta-poc remains untouched.
+
+## Actions
+1. Appended all six second-gate reviews to the git note on 8e4eec7d before editing.
+2. Closed all six completed critic agents before changing files.
+3. Re-read the exact GPUWorker load_model, start_weight_update, update_weights, finish_weight_update, IPCWeightTransferEngine, SparseIPCWeightTransferEngine, and SparseNCCLWeightTransferEngine source.
+4. Confirmed GPUWorker creates the transfer engine with the exact object returned by model_runner.get_model.
+5. Confirmed SparseIPCWeightTransferEngine explicitly aliases SparseNCCLWeightTransferEngine.start_weight_update.
+6. Confirmed SparseIPCWeightTransferEngine explicitly aliases SparseNCCLWeightTransferEngine.finish_weight_update.
+7. Confirmed both aliased sparse lifecycle methods are no-ops except for the world-size-one check.
+8. Confirmed SparseIPCWeightTransferEngine defines its own _load_weights.
+9. Confirmed _load_weights calls SparseNCCLWeightTransferEngine._apply_patch.
+10. Confirmed _apply_patch performs index_copy_ on the existing parameter.
+11. Removed the reload module import from SparseIPCProofExtension.
+12. Removed the rejecting closure.
+13. Removed the model.load_weights instance monkeypatch.
+14. Removed the initialize_layerwise_reload monkeypatch.
+15. Removed the finalize_layerwise_reload monkeypatch.
+16. Imported SparseIPCWeightTransferEngine for an exact runtime type identity check.
+17. Added a backend path vector to the worker snapshot.
+18. The first backend element proves type(engine) is SparseIPCWeightTransferEngine.
+19. The second backend element proves engine.model is the exact model object returned by self.get_model.
+20. The remaining backend elements record the resolved start_weight_update, _load_weights, and finish_weight_update function qualnames.
+21. Required the live backend vector to equal:
+    True
+    True
+    SparseNCCLWeightTransferEngine.start_weight_update
+    SparseIPCWeightTransferEngine._load_weights
+    SparseNCCLWeightTransferEngine.finish_weight_update
+22. Preserved the backend vector in both before and after evidence.
+23. Replaced numeric BF16 inequality with int16 bit-pattern inequality.
+24. The new assertion requires all four selected BF16 payloads to have different bits.
+25. Added a module-level SOURCE_SHA256 computed from the mounted proof.py bytes.
+26. Added SOURCE_SHA256 to every worker snapshot.
+27. Required the sidecar's SOURCE_SHA256 to equal the worker's SOURCE_SHA256.
+28. Added the sidecar source hash to structured evidence.
+29. Computed the committed proof.py SHA-256 as 03fc68c21cd2d98e99c0a4930e1b7c41505f1195bc53ab80dd80871284dbe364.
+30. Changed the referenced ConfigMap name to vime-sparse-ipc-proof-03fc68c21cd2.
+31. This name binds the Pod manifest to the first twelve hexadecimal characters of the proof source hash.
+32. Removed the configurable PROOF_SERVER environment lookup and fixed the proof to pod-local http://127.0.0.1:8000.
+33. Removed the configurable PROOF_PARAMETER environment lookup and fixed the one proof parameter in Python.
+34. Removed the three-line PROOF_PARAMETER Pod environment block.
+35. Added an assertion that pre-update generation returns at least one choice with a non-null finish_reason.
+36. Added the equivalent assertion for post-update generation.
+37. Reordered evidence construction to occur immediately after exact mutation verification and before /resume.
+38. Printed one mutation_verified JSON record before /resume.
+39. Kept the final JSON record after successful resume and generation.
+40. Removed expected_sha256 because after_raw == expected_raw is already asserted before evidence output.
+41. Removed the sidecar numeric PID from evidence.
+42. Removed the explicit target bounds assertion because the immediate indexed read fails before any CUDA allocation or send.
+43. Replaced the per-field worker metadata comparison loop with worker_before and worker_after dictionaries.
+44. Required the complete metadata dictionaries to match.
+45. Reused those dictionaries directly in evidence instead of rebuilding them.
+46. Removed the worker numeric PID and retained its PID namespace.
+47. Added automountServiceAccountToken: false.
+48. Replaced direct nodeName with a kubernetes.io/hostname nodeSelector for s3prn9j4.
+49. This permits the scheduler to check the one-GPU request and node conditions.
+50. Narrowed the vLLM model mount to /scratch/models/Qwen3.5-0.8B.
+51. Narrowed the hostPath to /mnt/local/vime-delta-poc/models/Qwen3.5-0.8B.
+52. Kept the model mount read-only.
+53. Kept the privileged sidecar because the cluster ignores NVIDIA_VISIBLE_DEVICES for unprivileged containers.
+54. Kept the sidecar without a GPU request because a device-plugin request would allocate another exclusive GPU.
+55. Kept pre-update generation and lifecycle timings because the user requested prompt verification and will request speed comparison.
+56. Kept both worker evidence records for external audit.
+57. Ran Ruff on proof.py. It returned All checks passed.
+58. Ran python -m py_compile on proof.py. It passed.
+59. Recomputed proof.py SHA-256 after every Python edit and confirmed it remained 03fc68c21cd2d98e99c0a4930e1b7c41505f1195bc53ab80dd80871284dbe364 after the YAML-only hash-name edit.
+60. Generated ConfigMap vime-sparse-ipc-proof-03fc68c21cd2 from proof.py with client dry-run.
+61. Submitted the generated ConfigMap to server-side dry-run in explicit context inference-dev-eu-n-04a. It returned configmap/vime-sparse-ipc-proof-03fc68c21cd2.
+62. Submitted pod.yaml to server-side dry-run in the same explicit context. It returned pod/vime-sparse-ipc-proof.
+63. Ran git diff --check. It passed.
+64. Verified the proof artifacts now total 241 lines: 174 Python lines and 67 YAML lines.
+65. Verified the commit contains 50 additions and 43 deletions, a net increase of seven lines.
+66. The seven net lines provide source binding, exact runtime backend path identity, service-account hardening, scheduling checks, and pre-resume evidence.
+67. Staged only proof.py and pod.yaml.
+68. Ran git diff --cached --check. It passed.
+69. Inspected the staged stat.
+70. Created commit 3e308435 with message fix: attest sparse IPC proof path.
+
+## Errors & Mistakes
+1. Commit 8e4eec7d used numeric BF16 inequality. Critics correctly identified that NaN is unequal to itself and can pass without a bit change. This commit uses int16 bit views.
+2. Commit 8e4eec7d used global reload monkeypatches. They covered the exact dense IPC imports but permanently changed worker state and were broader than necessary. This commit replaces them with side-effect-free structural attestation.
+3. One critic incorrectly claimed SparseIPCWeightTransferEngine inherited dense IPC start and finish methods and that the trap would reject the proof's own lifecycle. The exact pinned source disproves this. SparseIPCWeightTransferEngine lines 506-508 alias both methods to SparseNCCLWeightTransferEngine no-ops.
+4. Removing start and finish would also violate GPUWorker's active session invariant. Those HTTP calls remain.
+5. The first edit after the second gate increased the artifacts to 250 lines. The worker metadata comparison was then simplified from a field loop plus duplicate comprehensions to two dictionaries and one equality assertion. The final artifacts total 241 lines.
+6. No live GPU mutation occurred in this commit. Server-side dry-run cannot validate privileged sidecar GPU visibility or CUDA IPC.
+
+## Dead Ends
+1. Keeping global reload monkeypatches was rejected. Runtime exact type, exact model identity, resolved method identity, immutable image identity, and the pinned source are more direct.
+2. Removing start_weight_update and finish_weight_update was rejected. GPUWorker requires an active update session.
+3. Using numeric BF16 comparisons was rejected. Bit views close the NaN gap.
+4. Adding Kustomize solely for a ConfigMap generator was rejected. It adds another artifact for one proof file.
+5. Using an unversioned ConfigMap name was rejected. The current name includes the proof source hash prefix.
+6. Embedding the full proof SHA-256 in its own source was impossible without a self-referential hash. Both processes compute the full hash at runtime, while the Pod binds to its prefix.
+7. Restoring an evidence volume was rejected. Two one-line JSON records in stdout are enough.
+8. Removing pre-update generation was rejected for now because before/after prompt viability is part of the user's requested proof.
+9. Removing timings was rejected because later performance comparison is explicit user scope.
+10. Requesting a sidecar GPU was rejected because the device plugin would allocate a different exclusive GPU.
+11. Removing privilege was rejected by the cluster runtime setting accept-nvidia-visible-devices-envvar-when-unprivileged=false.
+12. Adding a NetworkPolicy was rejected because loopback binding already makes the development API unreachable from the Pod network.
+13. Retaining nodeName was rejected in favor of one additional nodeSelector line and scheduler resource checks.
+14. Mounting the entire models parent was rejected. Only Qwen3.5-0.8B is required.
+
+## Hints for Future Agents
+1. Run a fresh six-agent critic family on 3e308435 before any cluster mutation.
+2. Append that review outcome to this note.
+3. Create ConfigMap vime-sparse-ipc-proof-03fc68c21cd2 from the committed proof.py.
+4. Verify the ConfigMap data SHA-256 equals 03fc68c21cd2d98e99c0a4930e1b7c41505f1195bc53ab80dd80871284dbe364 before Pod creation.
+5. Re-query old pod vime-delta-poc and confirm UID 49f2a777-d02b-4387-8e0b-39041666dc18 or record any drift.
+6. Confirm the old pod remains standalone with no owner.
+7. Delete only default/vime-delta-poc in explicit context inference-dev-eu-n-04a.
+8. Wait for old pod absence before creating the proof Pod.
+9. Apply examples/sparse_ipc_sidecar/pod.yaml.
+10. Capture the proof Pod UID, node, image values, and runtime imageID values.
+11. Watch both containers. The sidecar may wait up to 900 seconds for health.
+12. Treat any sidecar nonzero exit as proof failure and delete the Pod.
+13. If the sidecar remains Running after an ambiguous_update_failure record, delete the Pod. Do not retry or resume.
+14. Capture the mutation_verified JSON line immediately.
+15. Verify backend element zero and one are true.
+16. Verify the three backend method qualnames match the expected sparse path.
+17. Verify worker and sidecar source_sha256 values equal the committed full hash.
+18. Verify sidecar and worker CUDA UUIDs are equal.
+19. Verify sidecar and worker PID namespace identifiers differ.
+20. Verify after_sha256 differs from before_sha256.
+21. Verify every original and replacement value has different BF16 bits.
+22. Verify worker_before equals worker_after.
+23. Verify the final generation has a non-null finish_reason.
+24. Require sidecar exit code zero.
+25. Confirm vLLM remains running after sidecar success.
+26. Capture vLLM logs for the update lifecycle and any reload assertion.
+27. Record exact timing values but do not generalize from one small-model sample.
+28. The privileged all-GPU view is proof-only and authorized for this isolated development node.
+29. The next functional stage after direct proof is VIME sparse patch production in UpdateWeightFromTensor._send_weight_chunks.
+
+## Codebase Discoveries
+1. Exact runtime class identity is available from GPUWorker.weight_transfer_engine.
+2. WeightTransferEngineFactory receives the same model object returned by GPUWorker.get_model.
+3. Python method aliases retain the defining function's __qualname__.
+4. Sparse start and finish therefore report SparseNCCLWeightTransferEngine function qualnames.
+5. Sparse _load_weights reports SparseIPCWeightTransferEngine._load_weights.
+6. The five-element backend vector proves exact type, exact model object, and exact resolved lifecycle and load methods.
+7. BF16 storage can be compared directly through an int16 view.
+8. A ConfigMap created with --from-file preserves the proof.py bytes used for SOURCE_SHA256.
+9. A ConfigMap name can bind the Pod manifest to a source hash prefix without duplicated source.
+10. Kubernetes scheduling still respects the exact node-local hostPath through a hostname nodeSelector.
+11. automountServiceAccountToken: false removes an unnecessary credential from both containers.
+12. Worker metadata can be compared as complete raw-free dictionaries instead of a manual field list.
+13. Mutation evidence can be emitted before resume without a shared file.
+14. The actual container imageID remains external Kubernetes evidence and must be captured live.
+
+## Open Questions
+1. Will a content-hashed ConfigMap volume preserve the exact source bytes in both containers?
+2. Will the worker backend vector match all five expected values at runtime?
+3. Will the exact runtime parameter name exist and use contiguous BF16 storage?
+4. Will the privileged sidecar enumerate the worker's physical GPU?
+5. Will cross-container CUDA IPC reconstruct both tensors on that GPU?
+6. Will all four selected values differ after BF16 rounding?
+7. Will the mutation_verified record print before resume?
+8. Will both Qwen3.5 chat generations return terminal choices?
+9. Will the sidecar exit zero?
+10. What update and lifecycle timings will the first run report?
+11. Will the final fresh critic family identify any remaining blocker or safe deletion?
