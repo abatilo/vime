@@ -1,0 +1,92 @@
+## Conversation
+The user requires an end-to-end sparse CUDA IPC sidecar proof, the smallest functional diff, incremental commits, and a fresh harsh critic family after each commit. Commit 552e93ea added the intended vLLM-native sparse_ipc architecture. Six critics reviewed it before this correction. One critic found that its zero-context patch hunks passed git apply --check but produced invalid Python when the complete Docker patch was applied. Another critic found missing bounds and duplicate-index preflight before CUDA index_copy_.
+
+This commit fixes only those critic-confirmed problems. It preserves the two-file upstream architecture, existing routes, existing worker lifecycle, one-pair proof scope, and explicit packed-mode rejection.
+
+## Actions
+1. Appended all six post-552e93ea critic findings to the prior commit note.
+2. Closed all six critic agents before editing.
+3. Reproduced the full-patch failure in fresh detached vLLM worktree /Users/abatilo/worktrees/vllm-v0251-full-patch-repro at exact v0.25.1 commit 752a3a504485790a2e8491cacbb35c137339ad34.
+4. Applied docker/patch/latest/vllm.patch successfully in that worktree.
+5. Ran python -m py_compile on the generated ipc_engine.py and reproduced:
+   IndentationError: unexpected indent (ipc_engine.py, line 501)
+6. Confirmed that the zero-context additions landed near file end instead of their intended locations.
+7. Confirmed that git apply emitted:
+   docker/patch/latest/vllm.patch:334: new blank line at EOF.
+8. Replaced all addition-only zero-context sparse IPC hunks with anchored hunks.
+9. Anchored the factory registration on the complete existing ipc registration block.
+10. Anchored the sparse imports on the complete packed-tensor import block and @dataclass boundary.
+11. Replaced the original self.model.load_weights(weights) block with explicit context, then inserted the default _load_weights method.
+12. Anchored the SparseIPCWeightTransferEngine class on the four nonblank final HTTP sender statements.
+13. Avoided blank context lines in the repository patch file by deleting and re-adding blank source lines as explicit minus and plus patch lines. This keeps git diff --check clean.
+14. Changed pair unpacking to (name, indices), (value_name, values) = weights. Python now rejects any request that does not contain exactly two tensors.
+15. Kept explicit equality validation for the two transmitted runtime parameter names.
+16. Added a preflight lower and upper bounds check using indices.min(), indices.max(), and the target parameter numel.
+17. Added a preflight strict-order check. It rejects duplicate and unsorted indices before index_copy_.
+18. Kept the packed-mode rejection because a packed sender can split an index/value pair across chunks.
+19. Kept explicit SparseNCCLWeightTransferEngine and SparseWeightPatch imports. A shorter module alias was rejected as a less direct expression of the reused code.
+20. Ran git diff --check on the VIME worktree. It passed.
+21. Ran git apply --check for the complete corrected patch against the clean exact vLLM checkout. It passed.
+22. Created fresh detached worktree /Users/abatilo/worktrees/vllm-v0251-full-patch-fixed2 at exact v0.25.1.
+23. Applied the complete corrected Docker patch to that fresh worktree. It passed with no whitespace warning.
+24. Ran python -m py_compile on the generated ipc_engine.py and factory.py. It passed.
+25. Ran ruff check on the generated files. It returned "All checks passed!".
+26. Ran git diff --check in the fully patched vLLM worktree. It passed.
+27. Compared the generated files byte-for-byte with the directly edited reference files through cmp. Both comparisons passed.
+28. Verified the generated ipc_engine.py Git blob hash is b5e71f9c02f889259333e10798079c1a52c4cc7b.
+29. Verified the generated factory.py Git blob hash is 0f3444748d9dd4f94fbcd7f5fc234fc224df1e62.
+30. Confirmed those hashes match the index lines recorded in docker/patch/latest/vllm.patch.
+31. Staged only docker/patch/latest/vllm.patch.
+32. Ran git diff --cached --check. It passed.
+33. Inspected the complete staged diff.
+34. Created commit eac8b80f with message fix: anchor sparse IPC backend patch.
+
+## Errors & Mistakes
+1. Commit 552e93ea incorrectly treated git apply --check as proof that addition-only zero-context hunks would land correctly. A complete application plus compilation was required. The exact failure was IndentationError at generated ipc_engine.py line 501.
+2. The first manual anchored factory hunk declared seven old lines but contained six. git apply reported "corrupt patch at line 341". The missing WeightTransferEngineFactory.register_engine context line was added.
+3. The first manual anchored import hunk declared eight old lines but contained seven. git apply reported "corrupt patch at line 360". The missing packed_tensor import context line was added.
+4. The first anchored load hunk used a single deleted line after an earlier insertion. git apply failed at ipc_engine.py:277. It was replaced with a six-line block anchored by weights.append, shutdown, and pass.
+5. The first successful anchored application omitted one source blank line before the load dispatch and one before the factory registration. Ruff passed, but cmp exposed the byte difference. The patch now explicitly preserves both blank lines.
+6. An initial class hunk count assumed 28 added lines instead of the actual 25. The hunk header was corrected from a 32-line result to a 29-line result.
+7. The first git notes command for this commit failed before shell execution because an unescaped backtick in the JavaScript tool wrapper caused SyntaxError: Unexpected token '('. The note was retried without backticks. No Git state changed in the failed attempt.
+8. No GPU execution occurred in this commit. These checks prove patch placement and Python validity, not CUDA behavior.
+
+## Dead Ends
+1. Addition-only zero-context hunks were abandoned. They are too weak for a patch file applied together with other hunks.
+2. git apply --check alone was abandoned as the decisive patch verification. Every future patch change must be fully applied in a fresh exact-base worktree and compiled.
+3. Removing the packed-mode guard was rejected. The proof sender uses packed=False, but accepting an unsupported path could silently separate a pair.
+4. Compressing the sparse imports to one module alias was rejected. It saves three lines but hides the two reused classes behind a broad alias.
+5. Ignoring the second transmitted name was rejected. Name equality is a cheap boundary check.
+6. Relying only on the sidecar for index bounds was rejected. An invalid index can trigger a CUDA device assertion inside index_copy_.
+
+## Hints for Future Agents
+1. Fully apply docker/patch/latest/vllm.patch in a fresh v0.25.1 worktree after every edit.
+2. Run py_compile, Ruff, and git diff --check on the resulting source.
+3. Do not infer correct placement from git apply --check.
+4. Preserve ordinary context around all sparse IPC hunks.
+5. The current generated files must hash to b5e71f9c02f889259333e10798079c1a52c4cc7b and 0f3444748d9dd4f94fbcd7f5fc234fc224df1e62 until the patch changes again.
+6. Exactly two tensors are accepted because Python tuple unpacking enforces pair length.
+7. The names must match.
+8. Indices must be in range and strictly increasing.
+9. SparseNCCLWeightTransferEngine._apply_patch still validates int32 dtype, one-dimensional tensors, equal lengths, target contiguity, and value dtype.
+10. The new min, max, and order checks synchronize small CUDA scalar results. This is intentional for proof safety.
+11. The sidecar must still prevalidate its fixed indices.
+12. The next action is an image build from commit eac8b80f, followed by another mandatory critic gate before Kubernetes deployment.
+
+## Codebase Discoveries
+1. A zero-context addition hunk can pass git apply --check and still land incorrectly in this multi-file patch workflow.
+2. Patch-file blank context lines appear as trailing whitespace to the outer repository diff.
+3. Explicit deletion and re-addition of blank source lines avoids that outer trailing-whitespace failure.
+4. Full patched-source compilation is a cheap and decisive gate before an expensive image build.
+5. One sparse pair permits complete deterministic preflight before the only index_copy_ operation.
+6. Strict ordering rejects both duplicates and unsorted indices.
+7. Bounds plus strict ordering protect the target from ordinary malformed index payloads before mutation.
+
+## Open Questions
+1. Will the patched class import successfully inside the exact Docker dependency environment?
+2. Will the remote ARM64 image build reuse enough cache to finish quickly?
+3. Will a privileged sidecar receive the same physical GPU UUID as vLLM?
+4. Will shared /dev/shm preserve PyTorch CUDA IPC refcounter behavior across the two containers?
+5. Will the fixed sparse patch mutate exactly the selected parameter elements with unchanged data_ptr?
+6. What temporary observation hook is smallest for proving exact mutation and no reload?
+7. What sparse update latency will the live pod produce?
