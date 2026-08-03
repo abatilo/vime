@@ -1,0 +1,140 @@
+## Conversation
+The user asked for a speed-of-light, end-to-end sparse CUDA IPC delta proof on top of VIME PR 360. The user authorized the inference-dev-eu-n-04a Kubernetes cluster, the k3-k8s remote BuildKit builder, the private default-namespace registry, and node-local NVMe scratch. The user requires incremental commits and a fresh family of harsh, read-only critics after every commit. The critics must prioritize deleting or simplifying changed lines while preserving functional correctness. Added comments and unit tests are not required for this proof.
+
+Commit c44f40ab corrected packed-buffer alignment, restored full-mode tests, narrowed several topology fences, and fixed empty-delta version advancement. Eight post-commit critics then reviewed c44f40ab and the cumulative branch. The family found external-engine scope leakage, a broken model-name alias, insufficient model-size fencing, early snapshot commitment, early delta version publication, and excessive first-sync inflight memory. This commit applies those accepted findings before any image build.
+
+## Actions
+1. Read commit c44f40ab and its complete refs/notes/commits note before editing.
+2. Spawned eight read-only critics after c44f40ab.
+3. The first forked-context critic family stalled while loading the long session history. Copernicus the 2nd completed. Seven replacement critics then reviewed with no inherited context: Mencius the 2nd, Carson the 2nd, Goodall the 2nd, Dirac the 2nd, Newton the 2nd, Darwin the 2nd, and Ptolemy the 2nd.
+4. Appended the reconciled critic findings, accepted corrections, rejected proposals, and deferred reductions to the note on c44f40ab before editing.
+5. Traced vime/backends/vllm_utils/external.py and confirmed external rollout engines receive synthetic GPU offsets that can start at zero.
+6. Confirmed the existing placement calculation could classify a one-GPU external engine as colocated.
+7. Added rollout_external to _validate_update_weight_args delta rejection.
+8. Added rollout_external to the runtime connect_rollout_engines delta rejection.
+9. Traced vime/backends/megatron_utils/megatron_to_hf/__init__.py.
+10. Confirmed Qwen3.5 conversion dispatch requires model_name to contain qwen3_5.
+11. Removed the accepted but broken qwen3.5-0.8b alias from the sparse delta constructor guard.
+12. Kept qwen3_5config as the exact normal actor path because actor.py derives it from type(self.hf_config).__name__.lower().
+13. Added the audited Qwen3.5-0.8B training dimensions to the constructor guard: 24 layers, hidden size 1024, and FFN hidden size 3584.
+14. Preserved the existing dense, unquantized guard.
+15. Changed _send_weight_chunks to return candidate CPU snapshots instead of mutating _delta_snapshot during each drained batch.
+16. Aggregated changed candidate snapshots in local function state.
+17. If any request, barrier, finish call, or final version publication raises, _send_weight_chunks does not publish those snapshots to _delta_snapshot.
+18. update_weights now publishes candidate snapshots only after finish_weight_update, final delta set_weight_version, and the following global barrier succeed.
+19. Preserved absolute replacement values. Retrying against the same partially updated receiver remains idempotent.
+20. Changed delta max_inflight from four to one.
+21. Full colocated IPC retains the existing four-request inflight behavior.
+22. Distributed full mode retains the existing one-request inflight behavior.
+23. Changed the pending tuple back to refs and allocation references only.
+24. Removed the per-drain snapshot mutation loop.
+25. Changed delta update_weights_from_tensor calls to carry the previous complete version.
+26. Full IPC calls continue to carry the current version and preserve the existing adapter API and tests.
+27. After sparse finish succeeds, the existing set_weight_version call remains the sole publication of the new delta version.
+28. Kept the previous complete version expression inside _send_hf_params so no adapter or test interface changed.
+29. Traced the exact Qwen3.5 model spec and converter.
+30. Confirmed the audited full-attention layers use Megatron self_attention.linear_qkv.
+31. Confirmed convert_qwen3_5_to_hf emits q_proj, k_proj, and v_proj from that one source in q/k/v order.
+32. Rejected a critic proposal to redesign fused offsets for lexically independent q/k/v sources because the accepted exact model does not use those separate Megatron source parameters.
+33. Traced _build_packed_ipc_update_info and VLLMEngine.update_weights_from_tensor.
+34. Confirmed VIME concatenates every complete adjacent index/value pair for one HF chunk into one allocation and posts that allocation in one request.
+35. Rejected a critic proposal for one pair per HTTP request. The alleged generic-producer split does not occur on VIME's packed helper path.
+36. Kept PR 360's disabled disk-delta branch unchanged. Deleting base code would expand the diff and exceed this proof scope.
+37. Kept the earlier standalone proof files temporarily because they remain the committed reproduction for the backend-only proof. They must be deleted after the integrated proof succeeds.
+38. Ran Ruff on update_weight_from_tensor.py and arguments.py. It returned All checks passed.
+39. Ran py_compile on both changed files. It passed.
+40. Ran git diff --check. It passed.
+41. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py.
+42. The complete focused suite collected 24 tests and all 24 passed.
+43. The test run emitted only existing pynvml, Megatron import, and invalid escape warnings.
+44. Built an isolated state smoke from the repository's existing unit stubs.
+45. The smoke verified two delta chunks drain separately when max_inflight is one.
+46. The smoke verified _send_weight_chunks returns both candidate snapshots without requiring or mutating _delta_snapshot.
+47. The smoke verified delta chunk calls expose version 6 when the in-progress version is 7.
+48. The smoke verified full chunk calls still expose version 7.
+49. The smoke verified non-0.8B dimensions raise NotImplementedError before iterator construction.
+50. Parsed _validate_update_weight_args through AST isolation and verified rollout_external=True raises NotImplementedError for the otherwise accepted delta route.
+51. Ran git diff --cached --check. It passed.
+52. Verified the staged correction has 17 additions and 14 deletions across two files, a net increase of three lines.
+53. Created commit 1b05e40c with message fix: defer sparse delta state publication.
+54. No Kubernetes object, image, registry tag, remote branch, GitHub pull request, or external service changed during this commit.
+
+## Errors & Mistakes
+1. The critic batch with inherited context did not return promptly. Seven still-running agents were closed after one completed, and seven no-history replacements were spawned. All eight required review roles ultimately returned evidence.
+2. The first direct state-smoke import failed with ModuleNotFoundError: No module named 'megatron'. The host test environment requires repository unit stubs for this module.
+3. The first attempt to load test_update_weight_from_tensor.py as a helper module failed in dataclasses because the dynamically loaded module had not been inserted into sys.modules before exec_module.
+4. The second state-smoke attempt left an instance-level _send_hf_params lambda installed. The later version probe called that lambda with an empty list and failed with IndexError: list index out of range.
+5. The third state-smoke attempt deleted the temporary instance override before calling the real class method. It passed.
+6. A direct import of vime.utils.arguments failed with ModuleNotFoundError: No module named 'vllm_router' on the host.
+7. The argument fence was therefore exercised by compiling only _validate_update_weight_args from the source AST. That isolated probe passed.
+8. uv commands from the previous correction had regenerated an untracked uv.lock. It was removed before editing and was not staged.
+9. The first draft of the accepted correction added more vertical formatting than necessary. The runtime external predicate and previous-version conditional were collapsed before commit. The final net change is three lines.
+10. No tracked user file outside the two committed paths was changed.
+
+## Dead Ends
+1. One-pair-per-request sparse IPC was rejected. VIME's packed helper already keeps pairs together, and hundreds of HTTP requests would make the proof slower and more complex.
+2. Removing the receiver's all-pair preflight was rejected. It remains useful until the full model mapping passes live.
+3. General arrival-order-independent fusion was rejected for this proof. The exact Qwen3.5-0.8B spec emits fused q/k/v in the required order.
+4. Removing all weight_version arguments from the shared adapter was rejected. It would alter full-mode API behavior and fail established tests.
+5. Publishing the new delta version per chunk was rejected. Delta chunks now retain the previous complete version.
+6. Committing snapshots after each acknowledged batch was rejected. Candidate snapshots now wait for complete session success.
+7. Retaining four cold delta payloads was rejected. Delta uses one in-flight payload.
+8. Deleting PR 360's disk-delta branch was rejected as unrelated base-code removal.
+9. Deleting the earlier backend-only proof before the integrated proof was rejected. It will be removed only after replacement evidence exists.
+10. Adding new source tests or comments was not required. Existing tests and isolated executable probes gate this commit.
+
+## Hints for Future Agents
+1. Read this note and the full notes on c44f40ab and bcbe5894 before changing the state path.
+2. Spawn a fresh read-only critic family immediately after this commit and before any image build.
+3. The next critics must inspect exact commit 1b05e40c and the cumulative diff from pr-360.
+4. Keep critics no-history when possible. The inherited-context batch was slow to initialize.
+5. The exact accepted model path is model_name qwen3_5config with num_layers 24, hidden_size 1024, and ffn_hidden_size 3584.
+6. The exact topology remains colocated, one GPU per vLLM engine, raw conversion, no MTP, no prefill, no custom vLLM config, no external engines, and no distributed engines.
+7. Delta chunks intentionally publish weight_version - 1 through update_weights_from_tensor.
+8. finish_weight_update must succeed before set_weight_version publishes the new delta version.
+9. Candidate CPU snapshots must not enter _delta_snapshot until final version publication and the global barrier succeed.
+10. Delta max_inflight must remain one until cold memory behavior is measured live.
+11. Full mode still uses four colocated in-flight requests and per-chunk current-version publication.
+12. The first sparse synchronization still transmits every value plus one int32 index per element.
+13. Treat that initial synchronization as cold setup.
+14. The live proof must exercise VIME's _make_sparse_updates, _build_packed_ipc_update_info, VLLMEngine.update_weights_from_tensor, packed_ipc_consumer, and SparseIPCWeightTransferEngine.
+15. Use at least two one-element BF16 patches in one packed request to exercise the corrected byte-offset-six int32 alignment case.
+16. Overlay the complete reviewed checkout onto /root/vime in the derivative image.
+17. Apply the exact factory.py, ipc_engine.py, and packed_tensor.py vLLM hunks from docker/patch/latest/vllm.patch.
+18. Verify imported file paths and source hashes inside the image before the update proof.
+19. Use explicit Kubernetes context inference-dev-eu-n-04a.
+20. Record immutable image digest, Pod UID, node, runtime imageID, CUDA UUID, versions, changed element counts, logical bytes, and lifecycle timings.
+21. Compare sparse and full paths with identical pause, flush, start, finish, version, and resume boundaries.
+22. Include the complete CPU scan and snapshot cost in sparse timing.
+23. Do not call logical CUDA IPC payload bytes network bytes.
+24. After the integrated proof succeeds, delete examples/sparse_ipc_sidecar/proof.py and pod.yaml in a separate reduction commit.
+25. Do not push the branch or refs/notes/commits without explicit user instruction.
+
+## Codebase Discoveries
+1. External rollout engine placement uses synthetic offsets and cannot be trusted as a CUDA IPC locality signal.
+2. Qwen3.5 raw conversion dispatch keys on qwen3_5 in the model name.
+3. The normal actor derives qwen3_5config from the loaded Hugging Face config class.
+4. A human-friendly qwen3.5-0.8b alias is not compatible with the current converter dispatch.
+5. Qwen3.5-0.8B training uses 24 layers, hidden size 1024, and FFN hidden size 3584.
+6. The audited full-attention spec uses one fused Megatron linear_qkv source.
+7. That converter call emits q, k, and v tensors in the exact predecessor order expected by the sparse mapper.
+8. VIME's packed IPC helper performs one torch.cat over the complete named-tensor list for a chunk. It does not split a pair on a buffer threshold.
+9. Candidate snapshot state can be held in the _send_weight_chunks return value without adding persistent mutable state.
+10. One in-flight delta request preserves the packed allocation until its synchronous Ray acknowledgement and then releases it.
+11. The shared adapter's weight_version parameter can preserve full behavior while delta supplies the previous complete version.
+12. Existing host tests use unit stubs because the local environment lacks complete Megatron and vllm_router imports.
+13. The complete focused suite remains 24 passing tests after the state change.
+
+## Open Questions
+1. Will the next critic family find any remaining code blocker before image build?
+2. Does the exact derivative image import commit 1b05e40c from /root/vime?
+3. Do all three selected vLLM hunks apply cleanly to the immutable base image?
+4. Does the full Qwen3.5-0.8B first sparse synchronization fit with one in-flight expanded payload?
+5. Does every raw-converted HF tensor map to the intended live vLLM parameter?
+6. Does the real converter always emit q/k/v together on the exact recipe?
+7. Does the packed two-patch warm update exercise the byte-offset-six alignment path successfully?
+8. Does an unchanged full-model pass emit zero update_weights requests while advancing the final version?
+9. Does a changed warm pass advance snapshots only after finish and version publication?
+10. What are the cold sparse, warm unchanged sparse, warm changed sparse, and warm full IPC timings?
+11. How much time does the full CPU snapshot scan add to warm sparse synchronization?
+12. Can the old 241-line standalone proof be deleted without losing any unique reproducibility after the integrated evidence is captured?
