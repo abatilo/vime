@@ -114,3 +114,28 @@ This commit adds only the vLLM-native transport bridge. It does not add a custom
 8. Does post-update generation produce the expected deterministic change without a reload?
 9. What are the same-pod median and p95 pause-to-ready times for one sparse patch versus a full local checkpoint reload?
 10. After the one-parameter proof, what is the smallest Qwen3.5-specific name and packed-offset mapper needed for all real VIME delta tensors?
+
+## Critic Review After Commit
+Six fresh critics reviewed commit 552e93ea before the next edit. Lorentz reviewed imports and method resolution. Herschel reviewed minimum line count. Bernoulli reviewed CUDA IPC payloads and lifetime. Lagrange reviewed the vLLM update lifecycle. Aquinas reviewed malformed input and failure behavior. Darwin reapplied the complete patch to the exact pinned vLLM source.
+
+Darwin found a build-blocking patch-mechanics defect. The new vLLM hunks used addition-only zero-context patches. git apply --check passed, but a complete git apply inserted the statements at the wrong locations. python -m py_compile then failed with:
+IndentationError: unexpected indent (ipc_engine.py, line 501)
+
+The main agent independently reproduced that exact failure in /Users/abatilo/worktrees/vllm-v0251-full-patch-repro. git apply also warned:
+docker/patch/latest/vllm.patch:334: new blank line at EOF.
+
+Aquinas found that the reused sparse _apply_patch performs index_copy_ without bounds or duplicate checks. A bad index can trigger a CUDA device assertion after partial writes. The next correction will validate bounds and strict ordering before mutation.
+
+The remaining architecture findings were favorable:
+1. No circular import exists.
+2. The unrelated-class method aliases are safe because the methods use only shared WeightTransferEngine attributes.
+3. The unbound _apply_patch call is safe because it requires only self.model.
+4. Factory lazy loading resolves the subclass correctly after module execution.
+5. Duplicate names are valid in IPCWeightTransferUpdateInfo.
+6. The unpacked sender preserves tensor order and references through the synchronous response.
+7. The base update wrapper performs final accelerator synchronization.
+8. The sidecar must share /dev/shm, select the matching physical GPU, synchronize producer streams, pause generation, clear cache, and keep the pod paused after ambiguous failure.
+
+Several critics suggested removing the packed-mode guard and compressing imports. The packed guard will remain because accepting a configuration that can split a pair is an avoidable silent-failure path. Explicit imports will remain because they make the reused classes visible and avoid a denser module alias. Pair unpacking can be reduced by one line without reducing validation.
+
+No critic edited project files.
