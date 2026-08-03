@@ -1,0 +1,116 @@
+## Conversation
+The user asked for a speed-of-light, end-to-end proof of sparse CUDA IPC delta synchronization between a Kubernetes sidecar and vLLM. The user authorized pods in inference-dev-eu-n-04a, the k3-k8s remote BuildKit builder, the private registry available to the default namespace, and hostPath NVMe scratch. The user required incremental commits and a fresh family of harsh critics after every commit. Critics must focus on reducing changed lines while preserving functional correctness. The user explicitly said that code comments and unit tests are not required for this proof.
+
+The prior exploratory commit 65a488e6 added a 58-line VIME-local helper. Six critics unanimously rejected that design because it was unreachable, duplicated vLLM, and used a wire schema incompatible with the existing IPC sender. That rejected commit and its detailed note remain preserved on branch abatilo/sparse-ipc-sidecar-poc-rejected-65a488e6. This commit starts the final branch abatilo/sparse-ipc-sidecar-poc from the current local pr-360 head at 8d83b501e937cc04e480fea47a332b9dfe59833f. The branch pivot avoids carrying eight unrelated disk-receiver proof commits and keeps the final diff directly reviewable against PR 360.
+
+This commit adds only the vLLM-native transport bridge. It does not add a custom endpoint, worker method, request class, parser, VIME receiver, sidecar process, Kubernetes manifest, or model-name mapper.
+
+## Actions
+1. Read the full note on rejected commit 65a488e6 and appended the six-critic review outcome before moving to this implementation.
+2. Preserved commit 65a488e6 by renaming its branch to abatilo/sparse-ipc-sidecar-poc-rejected-65a488e6.
+3. Created the final branch abatilo/sparse-ipc-sidecar-poc from local pr-360 at 8d83b501.
+4. Created final worktree /Users/abatilo/worktrees/vime-sparse-ipc-sidecar-poc-minimal.
+5. Confirmed that the VIME Dockerfile pins vllm/vllm-openai:v0.25.1-ubuntu2404.
+6. Confirmed that vLLM tag v0.25.1 resolves to 752a3a504485790a2e8491cacbb35c137339ad34.
+7. Read IPCWeightTransferEngine, IPCWeightTransferUpdateInfo, SparseNCCLWeightTransferEngine, SparseWeightPatch, WeightTransferEngine.update_weights, WeightTransferEngineFactory, GPUWorker weight-update session state, and packed_ipc_consumer in the exact pinned vLLM source.
+8. Confirmed that native vLLM already provides /start_weight_update, /update_weights, /finish_weight_update, active-session rejection, physical GPU UUID routing, pickle gating, rebuild_cuda_tensor, producer reference retention, final accelerator synchronization, and sparse index_copy_.
+9. Created a detached scratch vLLM worktree at /Users/abatilo/worktrees/vllm-v0251-sparse-ipc-poc from exact tag v0.25.1.
+10. Ran git apply --check against PR 360's existing docker/patch/latest/vllm.patch in the scratch worktree. It passed.
+11. Applied the existing VIME vLLM patch in the scratch worktree.
+12. Added SparseNCCLWeightTransferEngine and SparseWeightPatch imports to ipc_engine.py.
+13. Inserted a three-line _load_weights extension point into IPCWeightTransferEngine. The original self.model.load_weights(weights) statement becomes the default method body without deleting or moving that line.
+14. Added SparseIPCWeightTransferEngine as an IPCWeightTransferEngine subclass.
+15. Reused SparseNCCLWeightTransferEngine.start_weight_update. This preserves its world_size == 1 restriction for the TP=1 and PP=1 proof.
+16. Reused SparseNCCLWeightTransferEngine.finish_weight_update. Sparse updates therefore avoid dense layerwise reload initialization and finalization.
+17. Rejected packed IPC requests because chunking could split an index/value pair.
+18. Required exactly two unpacked tensors with the same runtime parameter name.
+19. Interpreted the first tensor as int32 flat indices and the second tensor as replacement values.
+20. Reused SparseNCCLWeightTransferEngine._apply_patch for contiguity, rank, length, and dtype validation plus the in-place index_copy_.
+21. Registered backend name sparse_ipc in WeightTransferEngineFactory.
+22. Generated zero-context unified diff hunks for the two vLLM files and appended them to docker/patch/latest/vllm.patch.
+23. Used zero-context hunks because ordinary unified-diff blank context lines add trailing spaces to this repository patch file. The exact pinned base makes zero-context hunks deterministic.
+24. Ran python -m py_compile on the modified scratch ipc_engine.py and factory.py. It passed.
+25. Ran ruff check on the modified scratch files. It returned "All checks passed!".
+26. Ran git diff --check in the scratch vLLM worktree. It passed.
+27. Ran git diff --check in the final VIME worktree. It passed after converting the appended hunks to zero-context form.
+28. Ran git apply --check for the complete final docker/patch/latest/vllm.patch against the clean exact vLLM v0.25.1 checkout. It passed.
+29. Staged only docker/patch/latest/vllm.patch.
+30. Ran git diff --cached --check. It passed.
+31. Inspected the full staged diff. It adds 44 patch-file lines representing 32 upstream source lines.
+32. Created commit 552e93ea with message feat: add sparse CUDA IPC weight backend.
+
+## Errors & Mistakes
+1. The first appended unified diff used normal context. Blank context lines in a patch file contain one space, so git diff --check reported:
+   docker/patch/latest/vllm.patch:331: trailing whitespace.
+   The same warning occurred at lines 353, 354, 359, and 364.
+   The patch was regenerated with git diff -U0 and replaced before commit. The final staged diff passes git diff --check.
+2. A local import smoke attempted to import WeightTransferEngineFactory and SparseIPCWeightTransferEngine from the scratch source tree. The import failed before it reached the new code because the host environment has Transformers v4. The exact terminal exception was:
+   ImportError: Support for Transformers v4 is deprecated and was removed in vLLM v0.24.0. Please upgrade to Transformers v5: pip install --upgrade transformers
+   The Docker image supplies the pinned vLLM environment. This host dependency mismatch remains for image-level verification.
+3. The import smoke also printed a warning that vllm._version was unavailable in the source worktree and a pynvml deprecation warning. Neither warning came from this change.
+4. No CUDA device was available in the local host verification path. The commit has not yet executed rebuild_cuda_tensor or index_copy_ on a GPU.
+5. The first implementation was made on a branch that inherited eight disk-receiver proof commits. Keeping that lineage would have produced a 1,500-line diff against current PR 360. The preserved-archive pivot corrected this before final implementation.
+
+## Dead Ends
+1. The 58-line VIME-local apply_sparse_ipc helper was abandoned in full. Six critics proved that it needed custom routing and could not reuse IPCWeightTransferUpdateInfo.
+2. A custom /update_sparse_weights route was rejected. Existing /update_weights already fans out through GPUWorker and the configured transfer engine.
+3. A new worker method was rejected. GPUWorker already enforces active update sessions and calls WeightTransferEngine.update_weights.
+4. A new request dataclass was rejected. IPCWeightTransferUpdateInfo already represents each transmitted CUDA tensor.
+5. The disk-delta /pull_weights receiver was not reused for the fast path. It reconstructs local checkpoint files and still performs a full reload.
+6. Packed IPC was rejected for sparse pairs because a packed chunk boundary can separate indices from values.
+7. General multi-parameter requests were rejected for the first proof. Exactly one pair per request avoids cross-parameter partial mutation.
+8. Target-allocation export was rejected. The sidecar owns only small patch tensors. vLLM imports them and mutates its own live parameter.
+9. Additional receiver-side bounds and sorted-index scans were not added. They would add code and device synchronizations. The trusted proof sidecar will send fixed, prevalidated indices, while _apply_patch retains the established vLLM validation.
+10. TP, PP, DP, quantized, and general packed-parameter mapping remain outside this one-GPU proof.
+
+## Hints for Future Agents
+1. Read this note and the rejected commit note with git log --show-notes before changing the implementation.
+2. The final branch is abatilo/sparse-ipc-sidecar-poc in /Users/abatilo/worktrees/vime-sparse-ipc-sidecar-poc-minimal.
+3. The rejected branch abatilo/sparse-ipc-sidecar-poc-rejected-65a488e6 is historical evidence. Do not build from it.
+4. The target source is exact vLLM v0.25.1 commit 752a3a504485790a2e8491cacbb35c137339ad34.
+5. Keep docker/patch/latest/vllm.patch applicable to that exact commit. Run git apply --check after every patch edit.
+6. SparseIPCWeightTransferEngine deliberately accepts one pair per request. The wire fields are:
+   names=[parameter_name, parameter_name]
+   dtype_names=["int32", parameter_dtype]
+   shapes=[[count], [count]]
+   ipc_handles=[indices_handle, values_handle]
+   packed=False
+7. The producer can call IPCWeightTransferEngine.trainer_send_weights with iterator [(name, indices), (name, values)] and send_mode=http.
+8. The producer must retain both CUDA tensors until the synchronous /update_weights request returns. The existing unpacked sender does this.
+9. Synchronize the producer stream before reduce_tensor for the first proof.
+10. Mount the same memory-backed /dev/shm volume into both containers because PyTorch CUDA IPC uses shared refcounter state.
+11. Both containers must use compatible PyTorch and CUDA builds.
+12. Pause generation and clear cache before /start_weight_update.
+13. Call /finish_weight_update and resume only after /update_weights succeeds.
+14. After an ambiguous timeout or possible mutation failure, keep generation paused and replace the proof pod from the baseline.
+15. Configure vLLM with weight_transfer_config backend sparse_ipc.
+16. Use TP=1 and PP=1. The aliased sparse start method rejects a larger parallel world.
+17. Use one known contiguous, unquantized BF16 runtime parameter for the first live proof.
+18. The sidecar must see the same physical GPU UUID as vLLM. Ordinary same-pod colocation did not expose the allocated GPU.
+19. A privileged sidecar with runtimeClassName nvidia and NVIDIA_VISIBLE_DEVICES=all is the current smallest development-only candidate. Verify UUID equality before opening a handle.
+20. Do not expose the operational endpoint through a Service or Ingress. VLLM_ALLOW_INSECURE_SERIALIZATION=1 enables pickle and does not make it safe.
+
+## Codebase Discoveries
+1. IPCWeightTransferEngine._send_unpacked already creates contiguous producer tensors and holds them in weight_refs through the HTTP request and post-send synchronization.
+2. IPCWeightTransferEngine routes each handle by physical GPU UUID and rewrites reduce_tensor tuple element 6 to the receiver-local device index.
+3. WeightTransferEngine.update_weights synchronizes the accelerator after receive_weights returns.
+4. GPUWorker rejects overlapping updates and clears active state after an update exception.
+5. SparseNCCLWeightTransferEngine.start_weight_update enforces parallel_config.world_size == 1.
+6. SparseNCCLWeightTransferEngine._apply_patch validates target contiguity, int32 indices, one-dimensional tensors, equal patch lengths, and matching value dtype.
+7. SparseNCCLWeightTransferEngine._apply_patch converts indices to long on the target device and performs flat index_copy_.
+8. Factory registration is lazy. WeightTransferConfig accepts a registered backend string without another schema edit.
+9. The PR 360 vLLM patch already contains the HTTP lifecycle and worker target-selection changes required by this backend.
+10. The complete sparse IPC backend requires only 32 upstream source lines in two vLLM files.
+11. docker/patch/latest/vllm.patch represents those source changes with 44 zero-context patch-file lines.
+
+## Open Questions
+1. Will the k3-k8s builder become available for the ARM64 image build, or should the existing builder be restarted through normal buildx behavior?
+2. Will the inference-dev-eu-n-04a admission policy allow a privileged sidecar?
+3. Will the privileged sidecar and resource-owning vLLM container report the same physical GPU UUID?
+4. Does the image contain identical PyTorch CUDA builds in both containers when both use the same image?
+5. Does the shared /dev/shm mount preserve PyTorch CUDA IPC refcounter behavior across container boundaries?
+6. Which exact Qwen3.5-0.8B runtime parameter name is present in model.named_parameters() and should be used for the proof?
+7. What is the smallest temporary observation hook needed to prove unchanged data_ptr, exact changed indices, and unchanged other values?
+8. Does post-update generation produce the expected deterministic change without a reload?
+9. What are the same-pod median and p95 pause-to-ready times for one sparse patch versus a full local checkpoint reload?
+10. After the one-parameter proof, what is the smallest Qwen3.5-specific name and packed-offset mapper needed for all real VIME delta tensors?
