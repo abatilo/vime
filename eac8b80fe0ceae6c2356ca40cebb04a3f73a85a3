@@ -90,3 +90,32 @@ This commit fixes only those critic-confirmed problems. It preserves the two-fil
 5. Will the fixed sparse patch mutate exactly the selected parameter elements with unchanged data_ptr?
 6. What temporary observation hook is smallest for proving exact mutation and no reload?
 7. What sparse update latency will the live pod produce?
+
+## Critic Review After Commit
+Six fresh critics reviewed eac8b80f before the image build. They independently reapplied or inspected the exact patch, validation, lifecycle, CUDA IPC contract, container boundary, and Docker build.
+
+The commit passed the critic gate:
+1. A critic fully applied the patch with whitespace errors enabled.
+2. The generated source passed git diff --check, py_compile, and Ruff.
+3. The generated hashes matched b5e71f9c02f889259333e10798079c1a52c4cc7b and 0f3444748d9dd4f94fbcd7f5fc234fc224df1e62.
+4. No circular import, method resolution, abstract class, dense reload, or layerwise reload blocker was found.
+5. The path is Worker to base update wrapper to IPC reconstruction to sparse _load_weights to _apply_patch to index_copy_ to final accelerator synchronization.
+6. The required next gate is an import and registration smoke inside the exact built image.
+
+Critics again identified conditional line reductions:
+1. Collapse explicit imports into a module alias.
+2. Remove the packed-mode rejection because the proof sender sets packed=False.
+3. Remove name, bounds, and ordering validation because the proof sender is trusted.
+These reductions were rejected. The explicit imports are clearer. The packed guard prevents an unsupported split-pair path. The validation prevents wrong-parameter writes, CUDA device assertions, and nondeterministic duplicate updates.
+
+Operational requirements remain:
+1. Use TP=1, PP=1, and DP=1.
+2. Use the same image in both containers.
+3. Share one memory-backed /dev/shm.
+4. Select the same physical GPU UUID.
+5. Synchronize producer work before handle export.
+6. Pause with abort and cache clear before starting the update session.
+7. Finish and resume only after update success.
+8. Keep generation paused and replace the pod after ambiguous failure.
+
+The ordinary Dockerfile defaults to a mutable VIME main checkout and a mutable base tag. A full build would require a remote VIME commit. The selected build path avoids both issues: use the already verified immutable VIME image digest as the base, then apply only the two sparse IPC vLLM file hunks from the reviewed patch. No critic edited project files.
