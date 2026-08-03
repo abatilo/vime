@@ -1,0 +1,164 @@
+## Conversation
+The user requires an end-to-end sparse CUDA IPC sidecar proof with the fewest practical changed lines. Every commit must receive a fresh harsh critic family before the next implementation step. Critics must prioritize deletions and simplification while retaining functional correctness. The user authorized Kubernetes changes in inference-dev-eu-n-04a, but this commit deliberately makes no live workload change because commit 4676f2bf had not passed its critic gate.
+
+Commit 4676f2bf added the first two-container proof harness. Six fresh critics reviewed that commit. They accepted the transport architecture and found four important gaps: unsafe 0.0.0.0 binding for development endpoints, incomplete replacement-value validation, ambiguous timeout lifetime risk, and insufficient runtime proof against dense reload. They also identified many redundant manifest and evidence lines. This commit resolves those findings and removes twenty net lines.
+
+## Actions
+1. Appended the complete six-critic outcome to the git note on commit 4676f2bf before editing.
+2. Closed all completed critic agents before changing files.
+3. Verified the NVIDIA RuntimeClass named nvidia exists in inference-dev-eu-n-04a.
+4. Verified the NVIDIA runtime config sets accept-nvidia-visible-devices-envvar-when-unprivileged=false.
+5. Verified the proof sidecar remains privileged.
+6. Inspected the immutable ARM64 image config with crane.
+7. Confirmed that image digest sha256:1fd64c51f40d5e0741e56f3eb730e8306197ebad638d6a00978867fbb4067441 defines NVIDIA_VISIBLE_DEVICES=all.
+8. Confirmed the same image defines NVIDIA_DRIVER_CAPABILITIES=compute,utility.
+9. Confirmed the NVIDIA device plugin uses UUID device IDs.
+10. Confirmed the device plugin supports envvar, volume-mount, and CDI-annotation strategies.
+11. Confirmed the exact model config uses Qwen3_5ForConditionalGeneration with hidden_size 1024.
+12. Confirmed the checkpoint includes model.language_model.layers.0.input_layernorm.weight.
+13. Confirmed GPUWorker exposes self.weight_transfer_engine and initializes it from WeightTransferEngineFactory.
+14. Confirmed the weight transfer base synchronizes the accelerator before /update_weights returns.
+15. Confirmed dense IPC start and finish dynamically import initialize_layerwise_reload and finalize_layerwise_reload from vllm.model_executor.model_loader.reload.
+16. Added a runtime dense reload trap inside SparseIPCProofExtension.sparse_ipc_snapshot.
+17. The trap replaces the live model object's load_weights method with a function that raises AssertionError.
+18. The trap replaces initialize_layerwise_reload and finalize_layerwise_reload with the same rejecting function.
+19. Confirmed with a local torch.nn.Module probe that assigning an instance load_weights trap overrides a class method and raises when invoked.
+20. Added the active weight transfer engine class name to every worker snapshot.
+21. Required the pre-update engine class to equal SparseIPCWeightTransferEngine.
+22. Kept the reload trap active throughout pause, start, update, finish, and verification.
+23. Changed vLLM bind address from 0.0.0.0 to 127.0.0.1.
+24. Kept the sidecar default server URL at 127.0.0.1:8000.
+25. Removed the explicit port flag because 8000 is the exact vLLM default.
+26. Removed the explicit tensor-parallel-size flag because one is the exact vLLM default.
+27. Removed --trust-remote-code because exact vLLM v0.25.1 has native Qwen3.5 support.
+28. Removed /v1/models discovery and used the declared sparse-ipc-proof served model name.
+29. Changed the replacement assertion to require every selected BF16 value to differ.
+30. Added an ambiguous Timeout and ConnectionError branch around trainer_send_weights.
+31. The ambiguous branch prints the error and keeps the sidecar process and original contiguous CUDA tensors alive indefinitely.
+32. The ambiguous branch does not call finish, resume, or retry.
+33. Added post-update comparison for physical CUDA UUID, engine class, data pointer, dtype, process ID, PID namespace, and shape.
+34. Preserved full raw byte equality against an expected tensor with exactly four substitutions.
+35. Added expected_sha256 to the evidence.
+36. Preserved both worker_before and worker_after evidence instead of only the post-update identity.
+37. Changed the HTTP helper from a generic request method to POST-only because every helper call is POST.
+38. Made the POST helper accept an empty successful response body without JSON decoding.
+39. Removed self-reported PROOF_CONTAINER markers and fields.
+40. Removed self-reported PROOF_IMAGE evidence.
+41. Removed sidecar NVIDIA environment lines because the immutable image already supplies those exact values.
+42. Removed the sidecar PYTHONPATH because executing /proof-code/proof.py places /proof-code on sys.path.
+43. Reduced the vLLM PYTHONPATH to /proof-code.
+44. Removed the duplicate Kubernetes GPU requests block. Extended-resource limits determine equivalent requests.
+45. Removed terminationGracePeriodSeconds.
+46. Mounted the model parent at /scratch/models and removed subPath.
+47. Removed redundant readOnly markers from ConfigMap mounts.
+48. Removed the proof-output volume, both mounts, the pathlib import, and the evidence file write.
+49. Kept evidence in sidecar stdout for immediate capture and later inclusion in git notes.
+50. Removed the memory emptyDir sizeLimit and retained medium: Memory.
+51. Removed hostname snapshot and comparison after deciding that distinct PID namespaces, pod-local loopback, the committed Pod manifest, pod UID, and external container status are stronger evidence.
+52. Removed the derivable payload_bytes evidence field.
+53. Deliberately retained pre-update generation, post-update generation, operation timings, and hashes. The user previously asked for prompt and verification requirements and will request speed comparisons.
+54. Kept the immutable image digest twice in the Pod rather than introducing a YAML anchor or mutable tag.
+55. Kept nodeName s3prn9j4 because the model hostPath is node-local and the old four-GPU pod will be removed before creation.
+56. Generated ConfigMap vime-sparse-ipc-proof from proof.py with client dry-run.
+57. Submitted that generated ConfigMap to Kubernetes server-side dry-run. It returned configmap/vime-sparse-ipc-proof.
+58. Submitted the minimized Pod to Kubernetes server-side dry-run. It returned pod/vime-sparse-ipc-proof.
+59. Ran kubectl client-side Pod parsing. It returned pod/vime-sparse-ipc-proof.
+60. Ran python -m py_compile on proof.py. It passed.
+61. Ran Ruff on proof.py. It returned All checks passed.
+62. Ran git diff --check. It passed.
+63. Verified the minimized artifacts total 234 lines: 166 Python lines and 68 YAML lines.
+64. Verified the corrective diff contains 52 additions and 72 deletions for a net reduction of twenty lines.
+65. Staged only proof.py and pod.yaml.
+66. Ran git diff --cached --check. It passed.
+67. Inspected the staged diff and stat.
+68. Created commit 8e4eec7d with message fix: harden sparse IPC proof.
+
+## Errors & Mistakes
+1. An initial combined verification command assumed .venv/bin/ruff existed. It failed with zsh:1: no such file or directory: .venv/bin/ruff before later commands in that chain ran. The check was repeated with the installed ruff at /Users/abatilo/.local/share/mise/installs/python/3.10.19/bin/ruff. All checks then passed.
+2. An earlier read-only kubectl command placed -A before the get verb. Kubectl interpreted the command as a plugin invocation and reported Error: flags cannot be placed before plugin name: --context. The commands were repeated as kubectl --context CONTEXT get RESOURCE -A and succeeded. No cluster state changed.
+3. The first proof version assumed unchanged data_ptr excluded dense reload. Critics correctly noted that dense param.data.copy_ and layerwise reload can preserve storage. This commit adds runtime engine identity and active traps.
+4. The first proof version bound insecure development endpoints to every Pod interface. This commit binds only loopback.
+5. The first proof version allowed one of four replacement values to remain unchanged. This commit requires all four changes.
+6. The first proof version let an ambiguous sender timeout unwind the sidecar. This commit keeps the original contiguous producer tensors alive.
+7. No live GPU mutation ran in this commit. Static and admission checks do not prove runtime GPU visibility or CUDA IPC behavior.
+
+## Dead Ends
+1. Embedding proof.py inside pod.yaml was rejected. It duplicates source and increases changed lines.
+2. Baking proof.py into another image was rejected for this step. It requires an unrelated image build to remove a small ConfigMap seam.
+3. Relying only on unchanged data_ptr was rejected as insufficient no-reload evidence.
+4. Relying only on the sparse backend source was rejected as weaker than runtime engine identity plus reload traps.
+5. Adding a separate arm-reload-trap RPC was rejected. Arming the traps during the required pre-update snapshot uses one existing extension method.
+6. Catching all requests errors around the update was rejected. HTTP errors are definitive server responses. Only timeout and connection loss are ambiguous.
+7. Exiting nonzero after an ambiguous timeout was rejected because exported CUDA allocations could still be in use.
+8. Retrying an ambiguous update was rejected because the receiver may already have applied the patch.
+9. Resuming from an exception handler or finally block was rejected. Verification must pass first.
+10. Removing pre-update generation was considered but rejected for now. The requested proof should show the same prompt works before and after mutation.
+11. Removing timings and hashes was considered but rejected for now. They are useful for later delta versus full-update measurement and evidence auditing.
+12. Keeping a shared evidence file was rejected. Sidecar stdout is sufficient and eliminates a volume.
+13. Keeping self-reported image metadata was rejected. Kubernetes imageID is the authoritative runtime evidence.
+14. Introducing a YAML anchor for the repeated image digest was rejected as more implicit than two direct immutable references.
+15. Changing nodeName to nodeSelector was considered. The direct node binding remains smaller and matches the node-local hostPath constraint. The old GPU holder must be deleted first.
+
+## Hints for Future Agents
+1. Run a new six-agent critic family on 8e4eec7d before any cluster mutation.
+2. Append that critic outcome to this commit note before deployment or edits.
+3. Create ConfigMap default/vime-sparse-ipc-proof from the committed proof.py immediately before creating the Pod.
+4. Re-query the existing vime-delta-poc UID, owner references, node, and phase immediately before deletion.
+5. Delete vime-delta-poc only after the next critic gate passes.
+6. Wait until the old pod is absent before creating vime-sparse-ipc-proof.
+7. Capture the new pod UID, node, container image values, and imageID values.
+8. Inspect both container logs before accepting any sidecar result.
+9. Require the sidecar to terminate with exit code zero.
+10. If the sidecar remains Running after vLLM is healthy, inspect its log for ambiguous_update_failure. Delete the pod. Do not retry or resume.
+11. If the sidecar exits nonzero, treat the pod as tainted and delete it.
+12. Verify the vLLM container still runs after sidecar success.
+13. Verify the sidecar and worker report equal physical GPU UUIDs.
+14. Verify their PID namespace identifiers differ.
+15. Verify worker_before.engine and worker_after.engine both equal SparseIPCWeightTransferEngine.
+16. Verify expected_sha256 equals after_sha256 and differs from before_sha256.
+17. Verify worker data_ptr, process ID, PID namespace, dtype, shape, UUID, and engine class are unchanged.
+18. Verify all four original and replacement values differ.
+19. Verify post-update generation returned a valid completion.
+20. Capture the actual sidecar stdout JSON before deleting or replacing the pod.
+21. The ConfigMap is a deployment prerequisite, not a missing committed source object.
+22. The immutable image config already supplies NVIDIA_VISIBLE_DEVICES=all and NVIDIA_DRIVER_CAPABILITIES=compute,utility.
+23. The sidecar must remain privileged because this cluster ignores NVIDIA_VISIBLE_DEVICES for unprivileged containers.
+24. The main vLLM container must remain limited to one nvidia.com/gpu.
+25. Do not add a GPU request to the sidecar.
+26. Keep runtimeClassName nvidia and shared memory-backed /dev/shm.
+27. Keep VLLM_SERVER_DEV_MODE=1 and VLLM_ALLOW_INSECURE_SERIALIZATION=1 only inside this loopback-only proof pod.
+28. Keep packed=False and sorted int32 indices.
+29. The target runtime parameter is expected to be language_model.model.layers.0.input_layernorm.weight.
+30. If the runtime name differs, inspect actual parameter names before changing application code.
+31. The generated ignored __pycache__ remains outside Git.
+
+## Codebase Discoveries
+1. vLLM dense reload can preserve parameter storage, so data_ptr continuity alone does not identify the update path.
+2. SparseIPCWeightTransferEngine can be identified directly through GPUWorker.weight_transfer_engine at runtime.
+3. The dense IPC start and finish methods import reload functions at call time, so module-level traps reject accidental dense lifecycle calls.
+4. Assigning a function to a torch.nn.Module instance overrides its class load_weights method.
+5. The sparse IPC receiver's model object and GPUWorker.get_model refer to the same loaded model object.
+6. The original indices and values are contiguous CUDA tensors.
+7. IPCWeightTransferEngine detaches those tensors and contiguous returns the same storage, so the original locals preserve the exported allocations during an ambiguous timeout.
+8. Kubernetes extended-resource limits supply equal requests when requests are omitted.
+9. The immutable image carries the NVIDIA visibility and capability defaults needed by the privileged sidecar.
+10. ConfigMap volumes are inherently read-only.
+11. Qwen3.5 is native in the exact vLLM revision, so trust_remote_code is unnecessary.
+12. Pod-local loopback reaches both containers because they share a network namespace.
+13. Sidecar stdout is retained after container termination and is enough for immediate proof capture.
+14. The old development pod has no owner reference and retains its full last-applied manifest annotation.
+15. The smallest later VIME seam remains UpdateWeightFromTensor._send_weight_chunks after HF conversion and before the existing colocated IPC bridge.
+
+## Open Questions
+1. Will the privileged sidecar enumerate all node GPUs through the nvidia RuntimeClass?
+2. Will its UUID scan find exactly one match for the worker GPU?
+3. Will cross-container PyTorch CUDA IPC work with this runtime, driver, PyTorch, and shared /dev/shm?
+4. Will the ConfigMap module import in the vLLM worker subprocess with PYTHONPATH=/proof-code?
+5. Is the expected runtime parameter name exact?
+6. Is the target parameter contiguous BF16 with at least 1024 elements?
+7. Will the reload trap assignment succeed on the exact Qwen3.5 model object?
+8. Will both chat generation calls succeed with the native Qwen3.5 chat template?
+9. What update_ms value will the four-element sparse transfer produce?
+10. Will the sidecar exit code be zero after printing evidence?
+11. What further safe deletions, if any, will the next critic family identify?
+12. Will the first live run expose a runtime or cluster condition not visible to static checks?
