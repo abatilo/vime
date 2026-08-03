@@ -1,0 +1,133 @@
+## Conversation
+The user asked for an end-to-end proof of sparse delta weight synchronization on top of VIME PR 360. The user authorized Pods in Kubernetes context inference-dev-eu-n-04a, the k3-k8s remote BuildKit builder, the private registry available to the default namespace, and node-local NVMe scratch. The user explicitly requested frequent incremental commits. After every commit, the user requires a fresh family of harsh but fair critic agents. Those critics must focus especially on reducing changed lines while preserving functional correctness. The user stated that this is a proof of concept and does not require added comments or unit tests.
+
+Commit bcbe5894 integrated sparse CUDA IPC updates into VIME's normal colocated UpdateWeightFromTensor route. Eight independent critics then reviewed that exact commit. They found a deterministic packed-buffer alignment failure, six existing full-mode test regressions, unsupported topology leaks, stale adapter version metadata after an unchanged sync, excessive receiver scalar synchronization, and several opportunities to reduce lines. This commit applies only the accepted corrections and reductions. It intentionally does not add broader model, transport, or topology support.
+
+## Actions
+1. Read commit bcbe5894 with refs/notes/commits before editing.
+2. Reconciled eight critic reports from Heisenberg, Harvey, Einstein, Fermat, Nash, Boole, Ohm, and Kepler.
+3. Confirmed the exact pinned vLLM source is v0.25.1 commit 752a3a504485790a2e8491cacbb35c137339ad34.
+4. Confirmed the deterministic failure occurs when packed IPC alternates int32 indices and an odd count of BF16 values.
+5. Confirmed that unpack_tensor views a raw uint8 slice before packed_ipc_consumer clones it.
+6. Confirmed that the second int32 slice can begin at byte offset 6 and fail alignment.
+7. Changed only packed_ipc_consumer in docker/patch/latest/vllm.patch.
+8. The consumer now clones each raw byte slice before it views the clone as the destination dtype and shape.
+9. Kept global unpack_tensor unchanged because the packed NCCL path relies on its view behavior.
+10. Removed the explicit odd-length sparse pair check because zip(..., strict=True) already rejects mismatched pair counts.
+11. Combined sparse bounds and strict-order validation into one tensor predicate and one .item() synchronization per nonempty pair.
+12. Preserved receiver name matching, target lookup, bounds validation, ordering validation, dtype conversion, and preflight-before-apply behavior.
+13. Updated the outer vLLM patch destination hashes to match the formatted exact generated files.
+14. Corrected the ipc_engine.py hunk line count so every sparse patch-construction and application line is part of the hunk.
+15. Corrected the packed_tensor.py hunk to include nonblank return-list context. This permits ordinary git apply without --unidiff-zero and avoids whitespace-only context in the patch artifact.
+16. Changed _send_weight_chunks to treat a missing update_weight_mode attribute as full mode. Existing test fixtures construct the object without calling __init__.
+17. Changed snapshot commit to skip empty snapshot dictionaries. Full mode no longer requires a synthetic _delta_snapshot attribute.
+18. Replaced the byte-matrix element comparison with int16 or int32 bit views for the supported BF16 and FP32 model tensors.
+19. Preserved bit-exact comparison semantics, including unchanged NaN payloads.
+20. Narrowed the model gate to exact lowercased identifiers qwen3_5config and qwen3.5-0.8b.
+21. Rejected num_experts and quantization configurations in delta mode.
+22. Rejected a mixed colocated and distributed rollout topology after engine placement is known.
+23. Rejected non-raw Megatron-to-HF conversion, a custom vllm_config, and prefill servers in argument validation.
+24. Preserved the already validated colocated, one-GPU-per-engine, non-MTP, nccl-selected CLI route.
+25. After finish_weight_update succeeds, delta mode now calls the existing set_weight_version adapter method.
+26. This advances adapter version metadata even when the complete model has no changed tensors and no update_weights request runs.
+27. Kept version advancement after finish_weight_update so failed update completion cannot report a newer successful version.
+28. Collapsed colocated backend selection to one assignment.
+29. Simplified direct runtime target naming and the verified Qwen3.5-0.8B in_proj_a offset fallback.
+30. Preserved absolute replacement values and snapshot advancement only after all Ray acknowledgements and the slot barrier.
+31. Ran git apply --check --verbose against the clean exact vLLM commit. It passed for all eleven patched files.
+32. Created a fresh detached worktree at /tmp/vllm-patch-apply.0NY45U/checkout from exact commit 752a3a504485790a2e8491cacbb35c137339ad34.
+33. Applied the complete docker/patch/latest/vllm.patch in that fresh worktree with ordinary git apply.
+34. Ran Ruff on factory.py, ipc_engine.py, packed_tensor.py, and sparse_nccl_engine.py in the fully applied worktree. It returned All checks passed.
+35. Ran py_compile on the same four vLLM files. It passed.
+36. Ran git diff --check in the fully applied vLLM worktree. It passed.
+37. Ran Ruff on the three changed VIME Python files. It returned All checks passed.
+38. Ran py_compile on the three changed VIME Python files. It passed.
+39. Reproduced the old packed alignment failure with int32(1), BF16(1), int32(1), BF16(1). The old path raised RuntimeError: self.storage_offset() must be divisible by 4 to view Byte as Int (different element sizes), but got 6.
+40. Ran the new clone-before-view expression against the same packed tensor. It restored all four tensors exactly.
+41. Ran PYTHONPATH=. uv run pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py.
+42. The complete focused suite collected 24 tests and all 24 passed.
+43. The test run emitted only the existing pynvml deprecation warning and the existing Megatron import warning.
+44. Ran git diff --check before staging. It passed.
+45. Staged only docker/patch/latest/vllm.patch, update_weight_from_tensor.py, vllm_engine.py, and arguments.py.
+46. Ran git diff --cached --check. It passed.
+47. Verified the staged correction contains 46 additions and 35 deletions across four files.
+48. Created commit c44f40ab with message fix: constrain sparse IPC delta proof.
+49. No Kubernetes object, container image, registry tag, remote Git branch, or GitHub pull request changed during this commit.
+
+## Errors & Mistakes
+1. The first packed_tensor.py patch hunk used @@ -427,2 +427,2. It did not apply because line 427 is the return-list line, while the two changed lines start at 428.
+2. The next zero-context hunk used the correct @@ -428,2 +428,4 coordinates, but ordinary git apply rejected it without --unidiff-zero. The final hunk includes the nonblank return and closing-list context instead.
+3. A context-rich packed hunk initially included a blank context line. git diff --check reported docker/patch/latest/vllm.patch:409: trailing whitespace because a unified-diff blank context line contains one required space. The final hunk avoids that blank context.
+4. The first complete patch application appeared successful but Ruff reported SparseWeightPatch as unused and patches as assigned but unused. Inspection showed the ipc_engine.py hunk declared +25 lines while it contained +28 lines. git apply stopped the hunk before patches.append and the application loop. The hunk count was corrected to +28, and a new clean worktree application verified the complete generated source.
+5. Running uv run ruff in the scratch vLLM checkout tried to resolve vLLM's full macOS dependency matrix under Python 3.14. It failed because torch==2.11.0+cpu was unavailable for the resolved marker set. The available direct ruff binary and python3 were used for static validation instead.
+6. Running uv run python for the alignment smoke selected a Python 3.14 environment without torch and failed with ModuleNotFoundError: No module named 'torch'. The smoke was rerun with python3.10, which has the repository's installed torch.
+7. The uv commands generated an untracked uv.lock in the VIME worktree because the workspace has no requires-python value. The generated lock was removed before staging. It contained no intended project change.
+8. The first selected test run covered 13 tests and passed. A later complete focused run covered all 24 relevant tests and passed.
+9. No source file outside the four committed paths was staged. The temporary vLLM worktree remains an explicit validation artifact and is not part of this commit.
+
+## Dead Ends
+1. Casting BF16 sparse values to FP32 to avoid packed alignment was rejected. It changes some NaN payload bit patterns and increases payload size.
+2. Changing global unpack_tensor was rejected. The packed NCCL path expects views into the shared packed allocation.
+3. Requiring git apply --unidiff-zero was rejected. The normal image patch workflow should apply the patch without special flags.
+4. Adding padding tensors or wire-format alignment metadata was rejected. Cloning the raw slice before dtype view is smaller and local to the IPC consumer.
+5. Keeping both an explicit odd pair-count check and strict zip was rejected as redundant.
+6. Removing all receiver validation was rejected before the first real VIME integration run.
+7. Silently treating the startup checkpoint as an authoritative delta baseline was rejected. VIME must still perform its initial trainer-to-rollout synchronization.
+8. Switching the first sync to dense IPC was rejected because the transfer backend is fixed at vLLM startup.
+9. Adding MoE, bridge, vision, prefill-disaggregation, custom-vLLM-config, mixed remote, TP, PP, MTP, or quantized support was rejected as proof expansion.
+10. Adding new tests or comments was not required by the user. Existing tests and executable smoke checks provide the current gate.
+
+## Hints for Future Agents
+1. Read this note and all prior notes on the branch before changing the integration.
+2. Spawn a fresh critic family immediately after this commit and before building an image.
+3. Critics must review commit c44f40ab and its cumulative diff from PR 360.
+4. Keep critics read-only and close them before the next code edit.
+5. Ask every critic to identify exact removable lines and to separate blockers from optional polish.
+6. The only intended proof route is dense, unquantized Qwen3.5-0.8B with raw Megatron conversion, colocated vLLM, one GPU per engine, no MTP, no prefill servers, no custom vLLM config, no remote rollout engines, --update-weight-mode=delta, and --update-weight-transport=nccl.
+7. The nccl CLI value selects the established tensor workflow. The colocated vLLM backend is sparse_ipc, so sparse payload data moves through CUDA IPC rather than NCCL.
+8. The first sparse synchronization transmits every value and a four-byte index for every element. Treat it as cold setup, not as a speed result.
+9. A warm unchanged synchronization emits no update_weights request but now advances adapter version after finish_weight_update.
+10. Snapshot state advances only after successful request acknowledgement and the IPC slot barrier.
+11. The sender transmits absolute replacement values, so replay after an ambiguous partial mutation is idempotent.
+12. packed_ipc_consumer must clone raw byte slices before any dtype view. Reversing that order restores the deterministic alignment bug.
+13. Sparse IPC receiver validation performs one scalar GPU synchronization per nonempty pair.
+14. Receiver preflight is trusted-producer validation, not transactionally atomic validation. Some checks inside _apply_patch can still fail after an earlier patch applies.
+15. The next derivative image must overlay the entire reviewed VIME checkout onto /root/vime because the old immutable base image contains a divergent branch.
+16. Apply only the factory.py, ipc_engine.py, and packed_tensor.py vLLM hunks to the old base's pinned upstream vLLM installation.
+17. Verify exact imports inside the image before launching the real VIME Pod.
+18. Use explicit --context inference-dev-eu-n-04a on every kubectl command.
+19. Use pull secret cw598e-pull and record the resulting immutable image digest.
+20. Capture Pod UID, node, container imageID, CUDA UUID, changed element counts, logical value bytes, logical index bytes, update requests, and paused-window timing.
+21. Keep cold and warm timings separate.
+22. Compare warm sparse IPC with full IPC under identical pause, cache, start, finish, and resume boundaries.
+23. Do not call CUDA IPC logical payload bytes network bytes.
+24. Do not push the branch or refs/notes/commits unless the user explicitly asks.
+
+## Codebase Discoveries
+1. A unified diff hunk with no context needs --unidiff-zero even when its deleted lines match exactly.
+2. A wrong hunk count can cause git apply to accept a syntactically valid but truncated source change. Full application plus linting is a necessary validation gate.
+3. packed_ipc_consumer can preserve packed NCCL behavior while fixing IPC alignment by bypassing unpack_tensor only in the IPC consumer.
+4. Cloning a uint8 slice creates aligned storage. Viewing the clone as int32 or BF16 then succeeds regardless of the original packed offset.
+5. Existing full-mode updater tests instantiate UpdateWeightFromTensor without __init__. Production flow must tolerate missing delta-only attributes in that test and utility pattern.
+6. The existing VLLMEngine adapter already exposes set_weight_version. No new endpoint or adapter method is needed for empty deltas.
+7. Custom vllm_config values are applied after default backend selection and therefore must be rejected for this narrow proof.
+8. Mixed colocated and distributed rollout engines are detected only after engine placement is computed in connect_rollout_engines.
+9. The supported Qwen3.5 weights use two-byte BF16 or four-byte FP32 elements, so int16 and int32 bit views preserve element boundaries.
+10. A single combined bounds-and-order tensor predicate reduces receiver synchronization without deleting safety checks.
+11. The complete focused host suite for these paths is 24 tests across test_update_weight_from_tensor.py and test_megatron_argument_validation.py.
+12. The outer patch modifies eleven vLLM files, while this delta correction changes generated content only in ipc_engine.py and packed_tensor.py.
+
+## Open Questions
+1. Will the fresh critic family find a remaining correctness blocker in c44f40ab?
+2. Can any remaining changed lines be removed without weakening the narrow runtime fences?
+3. Does the derivative image import the exact reviewed VIME checkout and patched vLLM modules?
+4. Does the real Qwen3.5-0.8B first synchronization fit the one-GPU colocated process envelope?
+5. Does every emitted Qwen3.5-0.8B tensor resolve to the intended live vLLM parameter?
+6. Does the real packed request preserve all alternating index and value tensors across the Ray and HTTP bridge?
+7. Does an unchanged real synchronization advance the adapter version without an update_weights request?
+8. What fraction of elements changes after a real optimizer step?
+9. What are the cold initial synchronization, warm full IPC, and warm sparse IPC timings?
+10. How much of warm sparse time is CPU snapshot and comparison cost?
+11. Do four in-flight first-sync allocations create avoidable peak memory pressure in the live job?
+12. Should max_inflight be one for the first sparse sync if the live job approaches memory limits?
+13. Does the existing one-GPU recipe need orchestration overrides beyond the already enforced route?
