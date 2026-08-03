@@ -131,3 +131,29 @@ Commit bcbe5894 integrated sparse CUDA IPC updates into VIME's normal colocated 
 11. Do four in-flight first-sync allocations create avoidable peak memory pressure in the live job?
 12. Should max_inflight be one for the first sparse sync if the live job approaches memory limits?
 13. Does the existing one-GPU recipe need orchestration overrides beyond the already enforced route?
+
+## Critic Review After Commit
+The required post-commit review gate used eight independent read-only critics. The first forked-context family stalled while loading the long session history; Copernicus the 2nd completed before that family was closed. Seven replacement critics with no inherited context then reviewed the exact commit and cumulative branch: Mencius the 2nd, Carson the 2nd, Goodall the 2nd, Dirac the 2nd, Newton the 2nd, Darwin the 2nd, and Ptolemy the 2nd. Every critic read the commit note, was prohibited from editing files or mutating Kubernetes, and was asked to prioritize exact line removal.
+
+The family returned NO-GO for c44f40ab unchanged. The main agent accepted these findings:
+1. Delta validation does not reject rollout_external. External engine offsets can begin at zero and be misclassified as actor-local, causing an attempted cross-host CUDA IPC transfer.
+2. The runtime guard must also reject rollout_external because direct or partially validated callers can bypass the CLI fence.
+3. The model gate accepts qwen3.5-0.8b, but convert_to_hf dispatches Qwen3.5 only when model_name contains qwen3_5. That accepted alias can reach the wrong converter or Unsupported model.
+4. The Qwen3_5Config class name identifies architecture but not the audited 0.8B dimensions. The proof guard must check the loaded training dimensions.
+5. Candidate CPU snapshots currently commit after each drained request batch but before finish_weight_update and final version publication. Candidate snapshots should commit only after the whole update session finishes successfully.
+6. update_weights_from_tensor records the new version after each chunk. Delta requests must continue to expose the previous complete version until finish succeeds and set_weight_version publishes the new one.
+7. Delta cold synchronization can retain four expanded packed payloads. Delta mode should use one in-flight request to reduce avoidable peak GPU memory and partial-update exposure.
+8. The exact c44f40ab image has not yet run. The next proof must overlay the complete reviewed checkout, apply the exact factory.py, ipc_engine.py, and packed_tensor.py results, attest runtime imports, and exercise VIME's packed producer.
+9. The proof must capture cold, unchanged-warm, and changed-warm behavior. A fair timing comparison must include full CPU snapshot scans and use identical lifecycle boundaries.
+10. After the integrated proof succeeds, the superseded standalone proof.py and pod.yaml should be deleted. They add 241 lines and only prove the earlier unpacked backend path.
+11. The one-use delta local would be removable by itself, but the accepted one-in-flight correction gives it a second use, so it remains justified.
+
+The main agent rejected or deferred these findings after source tracing:
+1. One critic claimed the generic packed producer can split an index/value pair across requests. VIME does not use the generic trainer producer in this path. _build_packed_ipc_update_info concatenates every complete adjacent pair in one HF chunk into one allocation, and the adapter posts that exact metadata in one request. One-pair-per-request would add hundreds of HTTP requests and remove the receiver's all-pair preflight. This proposed correction was rejected.
+2. One critic claimed lexically sorted raw Megatron names emit k_proj before q_proj. The audited Qwen3.5-0.8B spec uses Megatron self_attention.linear_qkv for full-attention layers. convert_qwen3_5_to_hf returns q_proj, k_proj, and v_proj from that one source in the required order. Linear-attention layers use separate in_proj_a/b/qkv/z mappings. The integrated full-model proof will still verify this behavior live before the assumption is considered closed.
+3. One critic proposed deleting PR 360's unreachable non-colocated disk-delta branch. That would increase the cumulative changed-line count, erase reference implementation context outside this proof, and exceed the requested narrow scope. It was rejected.
+4. One critic proposed removing all weight_version plumbing from the shared full IPC adapter. Existing full-mode tests and API behavior rely on that interface. The smaller accepted correction is to pass the previous complete version for delta chunks, then publish the new version only after finish.
+5. Removing receiver bounds and strict-order validation remains rejected until full-model live mapping succeeds.
+6. Deleting the old standalone proof before the new integrated proof succeeds was deferred. It remains the only committed reproducible artifact for the already verified backend-only run.
+
+The next correction commit must therefore add external-engine fences, remove the broken model alias, enforce audited 0.8B dimensions, delay snapshot commit until finish, retain the previous version during delta chunks, and reduce delta inflight depth to one. It must then receive another fresh critic family before any image build.
