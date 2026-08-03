@@ -163,3 +163,49 @@ This commit implements only those accepted pre-deployment changes. It does not c
 9. Will the sidecar exit zero?
 10. What update and lifecycle timings will the first run report?
 11. Will the final fresh critic family identify any remaining blocker or safe deletion?
+
+## Final Pre-Deployment Critic Gate
+A third fresh family of six critics reviewed commit 3e308435. They independently audited backend routing, CUDA IPC lifetime, Kubernetes and NVIDIA behavior, HTTP lifecycle, evidence semantics, and changed-line minimality. No critic edited files or mutated the cluster.
+
+Final verdict:
+1. Every critic reported GO, conditional GO, or no confirmed code blocker.
+2. No source-level lifecycle blocker remains.
+3. The only mandatory first-run prerequisite is creating ConfigMap vime-sparse-ipc-proof-03fc68c21cd2 from the committed proof.py.
+4. The live ConfigMap data must hash to 03fc68c21cd2d98e99c0a4930e1b7c41505f1195bc53ab80dd80871284dbe364.
+5. Both runtime container imageID values must be captured and matched to the reviewed image.
+6. The mutation_verified record alone is not success. Acceptance requires the final JSON record and sidecar exit code zero.
+7. A sidecar that remains Running after ambiguous_update_failure is a failed proof and requires Pod deletion.
+8. Post-update generation proves serving viability, not semantic answer quality or a changed token sequence.
+
+The final critics confirmed:
+1. CUDA IPC producer lifetime is safe on normal success.
+2. The original contiguous indices and values remain live through verification.
+3. The ambiguous timeout branch retains them indefinitely.
+4. Producer synchronization is sufficient before handle export.
+5. Worker synchronization is sufficient before the update response.
+6. BF16 int16 comparison requires all four replacement bit patterns to differ.
+7. Full-byte comparison excludes every unintended parameter change.
+8. GPU UUID lookup fails closed before pause if the sidecar cannot see the worker GPU.
+9. The runtime backend vector and pinned image together establish the sparse no-reload route.
+10. The Pod security tradeoff is acceptable only in the authorized isolated development scope.
+11. No Pod YAML line was unanimously safe to delete.
+
+Optional deletion suggestions were not applied:
+1. Two critics suggested removing shape. It remains useful direct evidence that the same parameter view survived.
+2. Two critics suggested removing the duplicate sidecar source hash. It remains useful direct evidence that both processes loaded the same committed bytes.
+3. One critic suggested removing the duplicate sidecar CUDA UUID. It remains the clearest external same-physical-GPU evidence.
+4. Applying any optional deletion would require another commit and critic gate without changing runtime behavior.
+
+Additional live preflight evidence:
+1. The committed proof.py Git blob hashes to 03fc68c21cd2d98e99c0a4930e1b7c41505f1195bc53ab80dd80871284dbe364.
+2. The old Pod remains default/vime-delta-poc with UID 49f2a777-d02b-4387-8e0b-39041666dc18 on s3prn9j4.
+3. It remains Running and has no owner reference.
+4. The content-hashed ConfigMap does not yet exist.
+5. Node s3prn9j4 has the expected hostname label.
+6. Its only relevant taint is is_gpu=true:PreferNoSchedule, which does not block the explicit selector.
+7. The actual checkpoint tensor model.language_model.layers.0.input_layernorm.weight has shape 1024 and BF16 dtype.
+8. The selected original values are 1.0, 0.373046875, 0.208984375, and 0.17578125.
+9. The selected replacement values are 1.125, 0.498046875, 0.333984375, and 0.30078125.
+10. All four replacement values have different BF16 bit patterns.
+
+Deployment is now authorized by the critic gate. The live procedure must create and verify the ConfigMap, recheck the old Pod identity, delete only that standalone Pod, wait for absence, create the reviewed proof Pod, and capture all acceptance evidence.
