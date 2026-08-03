@@ -4,7 +4,9 @@ metadata:
   name: vime-sparse-ipc-proof
   namespace: default
 spec:
-  nodeName: s3prn9j4
+  automountServiceAccountToken: false
+  nodeSelector:
+    kubernetes.io/hostname: s3prn9j4
   runtimeClassName: nvidia
   restartPolicy: Never
   imagePullSecrets:
@@ -36,7 +38,7 @@ spec:
           nvidia.com/gpu: "1"
       volumeMounts:
         - name: model
-          mountPath: /scratch/models
+          mountPath: /scratch/models/Qwen3.5-0.8B
           readOnly: true
         - name: proof-code
           mountPath: /proof-code
@@ -45,9 +47,6 @@ spec:
     - name: sidecar
       image: cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-poc@sha256:1fd64c51f40d5e0741e56f3eb730e8306197ebad638d6a00978867fbb4067441
       command: [python, /proof-code/proof.py]
-      env:
-        - name: PROOF_PARAMETER
-          value: language_model.model.layers.0.input_layernorm.weight
       securityContext:
         privileged: true
       volumeMounts:
@@ -58,11 +57,11 @@ spec:
   volumes:
     - name: model
       hostPath:
-        path: /mnt/local/vime-delta-poc/models
+        path: /mnt/local/vime-delta-poc/models/Qwen3.5-0.8B
         type: Directory
     - name: proof-code
       configMap:
-        name: vime-sparse-ipc-proof
+        name: vime-sparse-ipc-proof-03fc68c21cd2
     - name: shm
       emptyDir:
         medium: Memory

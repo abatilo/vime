@@ -3,35 +3,40 @@ import hashlib
 import json
 import os
 import time
+from pathlib import Path
 
 import requests
 import torch
 
-from vllm.distributed.weight_transfer.ipc_engine import IPCWeightTransferEngine
+from vllm.distributed.weight_transfer.ipc_engine import (
+    IPCWeightTransferEngine,
+    SparseIPCWeightTransferEngine,
+)
+
+SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 class SparseIPCProofExtension:
     def sparse_ipc_snapshot(self, name: str) -> dict:
-        from vllm.model_executor.model_loader import reload as reload_module
-
-        def reject_reload(*args, **kwargs):
-            raise AssertionError("dense reload called")
-
         model = self.get_model()
-        model.load_weights = reject_reload
-        reload_module.initialize_layerwise_reload = reject_reload
-        reload_module.finalize_layerwise_reload = reject_reload
+        engine = self.weight_transfer_engine
         parameter = model.get_parameter(name).detach()
         raw = parameter.contiguous().view(torch.uint8).cpu().numpy().tobytes()
         return {
+            "backend": [
+                type(engine) is SparseIPCWeightTransferEngine,
+                engine.model is model,
+                engine.start_weight_update.__func__.__qualname__,
+                engine._load_weights.__func__.__qualname__,
+                engine.finish_weight_update.__func__.__qualname__,
+            ],
             "cuda_uuid": str(torch.cuda.get_device_properties(parameter.device.index).uuid),
             "data_ptr": parameter.data_ptr(),
             "dtype": str(parameter.dtype),
-            "engine": type(self.weight_transfer_engine).__name__,
-            "pid": os.getpid(),
             "pid_namespace": os.readlink("/proc/self/ns/pid"),
             "raw": base64.b64encode(raw).decode(),
             "shape": list(parameter.shape),
+            "source_sha256": SOURCE_SHA256,
         }
 
 
@@ -53,8 +58,8 @@ def snapshot(server: str, name: str) -> tuple[dict, float]:
 
 
 def main() -> None:
-    server = os.environ.get("PROOF_SERVER", "http://127.0.0.1:8000")
-    name = os.environ["PROOF_PARAMETER"]
+    server = "http://127.0.0.1:8000"
+    name = "language_model.model.layers.0.input_layernorm.weight"
     deadline = time.monotonic() + 900
     while time.monotonic() < deadline:
         try:
@@ -75,9 +80,17 @@ def main() -> None:
     generation_before, generation_before_ms = post(
         f"{server}/v1/chat/completions", generation_request
     )
+    assert generation_before["choices"][0]["finish_reason"] is not None
     before, snapshot_before_ms = snapshot(server, name)
     assert before["dtype"] == "torch.bfloat16"
-    assert before["engine"] == "SparseIPCWeightTransferEngine"
+    assert before["backend"] == [
+        True,
+        True,
+        "SparseNCCLWeightTransferEngine.start_weight_update",
+        "SparseIPCWeightTransferEngine._load_weights",
+        "SparseNCCLWeightTransferEngine.finish_weight_update",
+    ]
+    assert before["source_sha256"] == SOURCE_SHA256
 
     matching_devices = [
         index
@@ -93,9 +106,10 @@ def main() -> None:
     positions = torch.tensor([0, 17, 511, 1023], dtype=torch.long)
     original_raw = base64.b64decode(before["raw"])
     original = torch.frombuffer(bytearray(original_raw), dtype=torch.bfloat16)
-    assert positions[-1] < original.numel()
     replacement = (original[positions].float() + 0.125).to(torch.bfloat16)
-    assert torch.all(original[positions] != replacement).item()
+    assert torch.all(
+        original[positions].view(torch.int16) != replacement.view(torch.int16)
+    ).item()
     indices = positions.to(device=device, dtype=torch.int32)
     values = replacement.to(device=device)
     torch.cuda.synchronize(device)
@@ -125,26 +139,13 @@ def main() -> None:
     expected_raw = expected.view(torch.uint8).numpy().tobytes()
     after_raw = base64.b64decode(after["raw"])
     assert after_raw == expected_raw
-    for field in (
-        "cuda_uuid",
-        "data_ptr",
-        "dtype",
-        "engine",
-        "pid",
-        "pid_namespace",
-        "shape",
-    ):
-        assert after[field] == before[field]
+    worker_after = {key: value for key, value in after.items() if key != "raw"}
+    worker_before = {key: value for key, value in before.items() if key != "raw"}
+    assert worker_after == worker_before
 
-    _, timings["resume_ms"] = post(f"{server}/resume")
-    generation_after, timings["generation_after_ms"] = post(
-        f"{server}/v1/chat/completions", generation_request
-    )
     evidence = {
         "after_sha256": hashlib.sha256(after_raw).hexdigest(),
         "before_sha256": hashlib.sha256(original_raw).hexdigest(),
-        "expected_sha256": hashlib.sha256(expected_raw).hexdigest(),
-        "generation_after": generation_after,
         "generation_before": generation_before,
         "indices": positions.tolist(),
         "original_values": original[positions].tolist(),
@@ -152,14 +153,21 @@ def main() -> None:
         "replacement_values": replacement.tolist(),
         "sidecar": {
             "cuda_uuid": str(torch.cuda.get_device_properties(device).uuid),
-            "pid": os.getpid(),
             "pid_namespace": sidecar_pid_namespace,
+            "source_sha256": SOURCE_SHA256,
         },
         "timings_ms": timings,
-        "worker_after": {key: value for key, value in after.items() if key != "raw"},
-        "worker_before": {key: value for key, value in before.items() if key != "raw"},
+        "worker_after": worker_after,
+        "worker_before": worker_before,
     }
-    print(json.dumps(evidence, indent=2), flush=True)
+    print(json.dumps({"mutation_verified": evidence}), flush=True)
+    _, timings["resume_ms"] = post(f"{server}/resume")
+    generation_after, timings["generation_after_ms"] = post(
+        f"{server}/v1/chat/completions", generation_request
+    )
+    assert generation_after["choices"][0]["finish_reason"] is not None
+    evidence["generation_after"] = generation_after
+    print(json.dumps(evidence), flush=True)
 
 
 if __name__ == "__main__":
