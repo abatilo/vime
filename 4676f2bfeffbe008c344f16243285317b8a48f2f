@@ -1,0 +1,153 @@
+## Conversation
+The user requires a speed-of-light, end-to-end proof that a Kubernetes sidecar can apply sparse CUDA IPC weight patches directly to a live vLLM model. The user authorized pod creation and replacement in Kubernetes context inference-dev-eu-n-04a, the private registry available through default/cw598e-pull, the k3-k8s BuildKit builder, and hostPath NVMe scratch. The user requires an incremental commit before each next implementation step. After every commit, a fresh family of harsh critics must review functionality and search aggressively for line reductions. The user explicitly permits proof-of-concept code without unit tests or comments.
+
+Commits 552e93ea and eac8b80f added and corrected the native sparse_ipc vLLM backend. Six critics reviewed each prior commit. The eac8b80f image was built and pushed at immutable index digest sha256:1fd64c51f40d5e0741e56f3eb730e8306197ebad638d6a00978867fbb4067441. This commit adds only the proof harness and Kubernetes pod needed to execute that backend. It does not integrate the VIME trainer yet.
+
+## Actions
+1. Read git log with notes for eac8b80f and 552e93ea before editing.
+2. Confirmed the branch abatilo/sparse-ipc-sidecar-poc was clean before this change.
+3. Inspected exact patched vLLM v0.25.1 source at /Users/abatilo/worktrees/vllm-v0251-full-patch-fixed2.
+4. Confirmed vLLM development routers are attached only when VLLM_SERVER_DEV_MODE=1.
+5. Confirmed that the development routers expose /pause, /resume, /start_weight_update, /update_weights, /finish_weight_update, and /collective_rpc.
+6. Confirmed that VLLM_ALLOW_INSECURE_SERIALIZATION=1 is required for HTTP IPC handle payloads.
+7. Confirmed that --worker-extension-cls resolves a qualified class from every worker's PYTHONPATH and dynamically adds it to the Worker base classes.
+8. Confirmed that extension method names must not conflict with existing Worker attributes.
+9. Confirmed that GPUWorker.get_model returns the live model object used by the weight transfer engine.
+10. Confirmed that /collective_rpc accepts only string arguments and keyword values and preserves dictionary or list return values.
+11. Confirmed that IPCWeightTransferEngine.trainer_send_weights exports CUDA IPC handles under the producer's physical GPU UUID and retains tensor references through the HTTP response.
+12. Confirmed that the sparse_ipc receiver chooses the handle matching the receiver's physical GPU UUID.
+13. Confirmed that the sparse backend applies one index/value pair with index_copy_ and avoids model.load_weights, layerwise reload initialization, and layerwise reload finalization.
+14. Inspected the Qwen3.5 vLLM architecture and selected runtime parameter language_model.model.layers.0.input_layernorm.weight. The expected hidden size is 1024.
+15. Added examples/sparse_ipc_sidecar/proof.py.
+16. Added SparseIPCProofExtension.sparse_ipc_snapshot. It returns the live parameter's raw bytes, data pointer, shape, dtype, CUDA UUID, process ID, PID namespace, hostname, and container marker.
+17. Used base64 for raw bytes because FastAPI JSON responses cannot serialize Python bytes.
+18. Added a sidecar main routine that waits up to 900 seconds for vLLM health.
+19. Added deterministic chat generation before the mutation.
+20. Required exactly one sidecar-visible CUDA device to match the worker's physical GPU UUID.
+21. Required the sidecar and worker to have different PID namespace identifiers.
+22. Required the sidecar and worker to share the same pod hostname.
+23. Selected four sorted int32 flat indices: 0, 17, 511, and 1023.
+24. Derived replacement BF16 values from the live values plus 0.125 so the proof does not assume checkpoint contents.
+25. Synchronized the producer device before exporting CUDA IPC handles.
+26. Paused generation with mode=abort and clear_cache=true.
+27. Started the vLLM weight update session.
+28. Sent exactly two CUDA tensors through the existing HTTP IPC sender: indices and replacement values under the same runtime parameter name.
+29. Finished the weight update session only after the update request returned successfully.
+30. Took a second live worker snapshot before resuming generation.
+31. Built an expected full raw parameter image by changing only the four selected BF16 elements.
+32. Required the complete post-update raw byte sequence to equal the expected byte sequence.
+33. Required the live parameter data pointer, dtype, shape, worker PID, and worker PID namespace to remain unchanged.
+34. Resumed generation only after every mutation assertion passed.
+35. Added deterministic chat generation after resume.
+36. Added JSON evidence output at /proof/evidence.json and to sidecar stdout.
+37. Recorded before and after hashes, original and replacement values, tensor payload bytes, worker identity, sidecar identity, image digest, generations, and operation timings.
+38. Added examples/sparse_ipc_sidecar/pod.yaml.
+39. Pinned the pod to node s3prn9j4 because the Qwen3.5-0.8B model exists at /mnt/local/vime-delta-poc/models on that host.
+40. Pinned both containers to the same immutable sparse IPC image digest.
+41. Requested one nvidia.com/gpu for vLLM with TP=1.
+42. Configured the privileged sidecar with NVIDIA_VISIBLE_DEVICES=all so it can select the vLLM GPU by physical UUID.
+43. Mounted one shared memory-backed /dev/shm into both containers.
+44. Mounted proof.py through ConfigMap vime-sparse-ipc-proof and used a separate writable emptyDir for evidence.
+45. Mounted the host model read-only into the vLLM container.
+46. Used --enforce-eager to reduce proof variability and startup complexity.
+47. Used --worker-extension-cls proof.SparseIPCProofExtension.
+48. Ran Python compilation on proof.py. It passed.
+49. Ran Ruff on proof.py. It returned All checks passed.
+50. Ran git diff whitespace checks on both new files. They passed.
+51. Ran kubectl client-side manifest parsing. It passed.
+52. Ran kubectl server-side dry-run against explicit context inference-dev-eu-n-04a. It returned pod/vime-sparse-ipc-proof.
+53. Re-queried live context inference-dev-eu-n-04a. Existing pod default/vime-delta-poc remained Running on node s3prn9j4 and still reserved the node's four GPUs.
+54. Confirmed node s3prn9j4 exposes four allocatable nvidia.com/gpu resources.
+55. Confirmed /scratch/models/Qwen3.5-0.8B exists in the existing pod.
+56. Confirmed the exact image's vLLM CLI supports --worker-extension-cls, --weight-transfer-config, --enforce-eager, --max-model-len, and --served-model-name.
+57. Spawned four source agents for route enablement, worker-extension serialization, Kubernetes GPU sharing, and the later VIME publication seam.
+58. One extension agent completed before commit and independently confirmed the class shape, JSON-safe response, qualified import, BF16 byte encoding, CUDA UUID representation, and TP=PP=1 requirement.
+59. Staged only examples/sparse_ipc_sidecar/proof.py and examples/sparse_ipc_sidecar/pod.yaml.
+60. Ran git diff --cached --check. It passed.
+61. Inspected the complete staged diff.
+62. Created commit 4676f2bf with message test: add sparse IPC sidecar proof.
+
+## Errors & Mistakes
+1. The first broad repository search included generated Swagger assets and produced heavily truncated output. Subsequent searches were restricted to Python source and exact files.
+2. The existing vime-delta-poc image does not contain rg. The first vllm help filter failed with bash: line 1: rg: command not found and exit code 127. The command was repeated with grep because rg was unavailable inside that container.
+3. Running uv run ruff in this checkout created an unintended untracked uv.lock with requires-python >=3.14. The lock file was inspected and deleted with apply_patch before staging. It was never committed.
+4. Python compilation created an ignored __pycache__ entry. Git confirmed .gitignore excludes it. It was not staged.
+5. An attempted rm -f cleanup of that generated pyc was rejected by the command safety layer. No tracked state changed. The ignored pyc remains harmless.
+6. Three of the four exploratory agents had not completed before this commit. Their results must be reconciled before deployment.
+7. No GPU mutation ran before this commit. Local checks establish syntax, route contracts, CLI support, and manifest admission only.
+
+## Dead Ends
+1. A custom vLLM endpoint was rejected. Existing /collective_rpc and RLHF update routes already provide the required control plane.
+2. A custom CUDA IPC wire format was rejected. The proof reuses IPCWeightTransferEngine.trainer_send_weights and its physical UUID mapping.
+3. A dense load_weights proof was rejected because it would not prove sparse in-place mutation.
+4. A training run was deferred. A direct four-element mutation is the smallest decisive transport and reload proof.
+5. A second image build for proof.py was rejected. A ConfigMap makes the worker extension importable without changing the already reviewed immutable image.
+6. Embedding proof.py inside the Kubernetes manifest was rejected because it would duplicate the source and increase changed lines.
+7. A deployment wrapper script and README were deferred. The two committed artifacts are enough for the first live proof.
+8. Automatic resume in a finally block was rejected. An ambiguous or failed update must leave generation paused.
+9. Retry around the update request was rejected. A timeout after mutation would make replay ambiguous.
+10. Returning only selected parameter values was rejected. Returning the complete 2048-byte BF16 parameter permits an exact unchanged-byte proof.
+11. Arbitrary hard-coded replacement values were rejected. Deriving replacements from the live values avoids assumptions about the checkpoint.
+12. Requesting a second Kubernetes GPU for the sidecar was rejected. It would allocate a different exclusive GPU and break CUDA IPC.
+13. An ordinary unprivileged sidecar was rejected by earlier live evidence. It received no CUDA visibility or NVIDIA device nodes.
+
+## Hints for Future Agents
+1. Run the mandatory fresh critic swarm before any deployment or further edit.
+2. Reconcile all pending source-agent results before replacing the existing pod.
+3. Create ConfigMap vime-sparse-ipc-proof from examples/sparse_ipc_sidecar/proof.py before creating the pod.
+4. Use explicit Kubernetes context inference-dev-eu-n-04a for every cluster command. The local default context is unrelated.
+5. The existing default/vime-delta-poc pod holds all four GPUs on s3prn9j4. Delete it only immediately before creating the reviewed proof pod.
+6. Verify the existing pod UID and node again before deletion.
+7. Both proof containers must use image digest sha256:1fd64c51f40d5e0741e56f3eb730e8306197ebad638d6a00978867fbb4067441.
+8. Do not replace the digest with the mutable eac8b80f tag.
+9. Do not remove VLLM_SERVER_DEV_MODE=1. All proof control routes depend on it.
+10. Do not remove VLLM_ALLOW_INSECURE_SERIALIZATION=1. The HTTP IPC handle path uses pickle.
+11. Development endpoints and insecure serialization are proof-only security exceptions.
+12. Do not expose port 8000 through a Service. Both containers use pod-local loopback.
+13. Keep TP=1, PP=1, and DP=1. SparseNCCLWeightTransferEngine.start_weight_update rejects a world size above one.
+14. Keep packed=False. The sparse IPC backend rejects packed updates.
+15. Keep the index tensor int32, sorted, unique, and in bounds.
+16. Keep both producer tensors alive until the update HTTP response returns. The existing sender does this.
+17. Keep shared /dev/shm. PyTorch CUDA IPC uses shared memory refcount state.
+18. Verify that the sidecar enumerates the worker UUID before exporting handles.
+19. If the update request times out or fails after start, do not retry and do not resume. Capture logs and replace the pod.
+20. If the privileged sidecar still sees no GPU, inspect the NVIDIA runtime injection before changing application code.
+21. If the target parameter name differs, use the extension to inspect actual runtime names or adjust only PROOF_PARAMETER.
+22. If vLLM startup fails, inspect the vllm container log before changing the manifest.
+23. The proof accepts evidence only when after_raw exactly equals before_raw with four BF16 substitutions.
+24. Unchanged data_ptr proves an in-place mutation rather than parameter replacement.
+25. Different PID namespace identifiers and equal pod hostnames establish separate containers in the same pod.
+26. Equal physical CUDA UUIDs establish the required same-device condition.
+27. Post-resume generation establishes serving viability after mutation.
+28. The current ignored __pycache__ and .venv are local generated artifacts and are not part of the commit.
+
+## Codebase Discoveries
+1. vLLM v0.25.1 gates all RLHF and collective RPC development routes behind VLLM_SERVER_DEV_MODE=1.
+2. The development RPC router preserves dictionaries and lists but stringifies other top-level result types.
+3. A worker extension can call self.get_model to inspect the exact live model object.
+4. The worker extension loader rejects attribute conflicts before it alters the worker bases.
+5. IPCWeightTransferEngine exports one CUDA IPC handle dictionary per tensor and keys each dictionary by physical GPU UUID.
+6. The receiver overwrites the serialized logical device index with its own device index after matching the physical UUID.
+7. The HTTP IPC sender pickles only CUDA handle metadata. The index and value bytes remain in producer CUDA allocations.
+8. A 1024-element BF16 norm weighs 2048 bytes, so returning its entire raw state is cheap.
+9. Four int32 indices plus four BF16 values contain 24 bytes of tensor payload.
+10. The existing vLLM image supports all CLI flags used by the proof manifest.
+11. Server-side dry-run accepts a pod with one device-plugin GPU container and one privileged no-GPU-request sidecar.
+12. A ConfigMap-mounted Python module is sufficient for --worker-extension-cls if its directory is on PYTHONPATH.
+13. The pod can share memory-backed /dev/shm while keeping a separate writable evidence volume.
+14. The Qwen3.5-0.8B model directory is already present on node s3prn9j4.
+15. The current existing proof-predecessor pod reserves every GPU on that node, so replacement is required for execution.
+
+## Open Questions
+1. Will the privileged sidecar receive NVIDIA runtime injection and enumerate all four physical GPUs without a device-plugin request?
+2. Will the sidecar and vLLM worker select the same physical GPU UUID?
+3. Will PyTorch CUDA IPC open successfully across the two container PID and mount namespaces?
+4. Does shared /dev/shm provide all refcounter state required by this PyTorch and CUDA combination?
+5. Is language_model.model.layers.0.input_layernorm.weight the exact runtime name in the live Qwen3.5-0.8B worker?
+6. Will that parameter be contiguous BF16 with 1024 elements?
+7. Will the worker extension module import in every vLLM subprocess from /proof-code?
+8. Will Qwen3.5-0.8B start under vLLM with the selected 2048 token limit and eager execution flags?
+9. Will chat generation work before and after the mutation?
+10. What update latency will the four-element proof measure?
+11. What additional lines, if any, will the mandatory critic swarm identify as removable without weakening proof validity?
+12. What is the smallest VIME trainer seam for emitting sparse index/value pairs after the direct transport proof passes?
