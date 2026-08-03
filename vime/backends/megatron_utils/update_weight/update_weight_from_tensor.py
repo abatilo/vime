@@ -147,9 +147,11 @@ class UpdateWeightFromTensor:
         self._delta_sizes: dict[str, int] = {}
 
         if args.update_weight_mode == "delta" and (
-            "qwen3.5" not in model_name.lower().replace("_", ".") or quantization_config
+            model_name.lower() not in {"qwen3_5config", "qwen3.5-0.8b"}
+            or getattr(args, "num_experts", None)
+            or quantization_config
         ):
-            raise NotImplementedError("Sparse IPC delta updates currently require unquantized Qwen3.5")
+            raise NotImplementedError("Sparse IPC delta updates currently require dense Qwen3.5-0.8B")
 
         self._hf_weight_iterator = HfWeightIteratorBase.create(
             args=args, model=model, model_name=model_name, quantization_config=quantization_config
@@ -200,6 +202,8 @@ class UpdateWeightFromTensor:
             colocate_engine_nums += 1
 
         self.use_distribute = len(rollout_engines) > colocate_engine_nums
+        if getattr(self.args, "update_weight_mode", "full") == "delta" and self.use_distribute:
+            raise NotImplementedError("Sparse IPC delta updates require every rollout engine to be colocated")
 
         if self.use_distribute:
             self.rollout_engines = rollout_engines[:colocate_engine_nums]
@@ -295,6 +299,8 @@ class UpdateWeightFromTensor:
         # vLLM #39212: exit weight-update mode.
         if self._ipc_engine is not None and rank == self._ipc_gather_src:
             ray.get(self._ipc_engine.finish_weight_update.remote())
+            if getattr(self.args, "update_weight_mode", "full") == "delta":
+                ray.get(self._ipc_engine.set_weight_version.remote(str(self.weight_version)))
         dist.barrier(group=get_gloo_group())
 
         if (
@@ -328,9 +334,10 @@ class UpdateWeightFromTensor:
     def _send_weight_chunks(self, megatron_local_weights) -> None:
         max_inflight = 1 if self.use_distribute else _MAX_COLOCATED_UPDATES_INFLIGHT
         pending = []
+        delta = getattr(self.args, "update_weight_mode", "full") == "delta"
         for hf_named_tensors in self._hf_weight_iterator.get_hf_weight_chunks(megatron_local_weights):
             snapshots = {}
-            if self.args.update_weight_mode == "delta":
+            if delta:
                 hf_named_tensors, snapshots = self._make_sparse_updates(hf_named_tensors)
                 if not hf_named_tensors:
                     continue
@@ -351,30 +358,22 @@ class UpdateWeightFromTensor:
                 indices = torch.arange(flat.numel(), dtype=torch.int32, device=flat.device)
                 values = flat
             else:
-                changed = snapshot.view(torch.uint8).reshape(flat.numel(), -1).ne(
-                    previous.view(torch.uint8).reshape(flat.numel(), -1)
-                ).any(dim=1)
+                bit_dtype = torch.int16 if flat.element_size() == 2 else torch.int32
+                changed = snapshot.view(bit_dtype).ne(previous.view(bit_dtype))
                 indices = changed.nonzero().flatten().to(device=flat.device, dtype=torch.int32)
                 if not indices.numel():
                     continue
                 values = flat.index_select(0, indices)
 
             self._delta_sizes[name] = flat.numel()
-            target = (
-                "language_model.lm_head.weight"
-                if name == "lm_head.weight"
-                else name.replace("model.language_model.", "language_model.model.", 1)
-            )
+            target = "language_model." + name if name == "lm_head.weight" else name.replace("model.language_model.", "language_model.model.", 1)
             for source, (packed, predecessors) in _QWEN35_PACKED_SHARDS.items():
                 if source not in name:
                     continue
                 target = target.replace(source, packed)
-                try:
-                    offset = sum(self._delta_sizes[name.replace(source, predecessor)] for predecessor in predecessors)
-                except KeyError:
-                    if source != ".linear_attn.in_proj_a.":
-                        raise
-                    offset = flat.numel()
+                offset = flat.numel() if source == ".linear_attn.in_proj_a." else sum(
+                    self._delta_sizes[name.replace(source, predecessor)] for predecessor in predecessors
+                )
                 indices += offset
                 break
             updates.extend(((target, indices), (target, values)))
@@ -388,7 +387,8 @@ class UpdateWeightFromTensor:
         if self._ipc_gather_group is not None:
             dist.barrier(group=self._ipc_gather_group)
         for _, _, snapshots in pending:
-            self._delta_snapshot.update(snapshots)
+            if snapshots:
+                self._delta_snapshot.update(snapshots)
         pending.clear()
         torch.cuda.ipc_collect()
 

@@ -140,7 +140,7 @@ def get_vime_extra_args_provider(add_custom_arguments=None):
                 help=(
                     "Weight sync strategy. 'full' (default) broadcasts every parameter "
                     "every sync. 'delta' diffs each sync against a CPU snapshot of the "
-                    "previous one and ships only the changes."
+                    "previous one through experimental colocated CUDA IPC."
                 ),
             )
             parser.add_argument(
@@ -150,7 +150,7 @@ def get_vime_extra_args_provider(add_custom_arguments=None):
                 help=(
                     "Carrier for weight sync. In full mode, 'nccl' broadcasts chunks and "
                     "'disk' writes a complete HF checkpoint under --update-weight-disk-dir "
-                    "before engines reload it. Delta mode uses disk remotely or CUDA IPC when colocated."
+                    "before engines reload it. Delta mode currently requires colocated CUDA IPC."
                 ),
             )
             parser.add_argument(
@@ -1744,6 +1744,9 @@ def _validate_update_weight_args(args) -> None:
         or args.update_weight_transport != "nccl"
         or getattr(args, "rollout_num_gpus_per_engine", None) != 1
         or getattr(args, "enable_mtp_training", False)
+        or getattr(args, "megatron_to_hf_mode", None) != "raw"
+        or getattr(args, "vllm_config", None)
+        or getattr(args, "prefill_num_servers", None) is not None
     ):
         raise NotImplementedError(
             "--update-weight-mode=delta is unverified on vime outside colocated, single-GPU, non-MTP IPC"

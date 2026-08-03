@@ -341,7 +341,7 @@ index a253363d7..0f3444748 100644
 +
  WeightTransferEngineFactory.register_engine(
 diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/weight_transfer/ipc_engine.py
-index f1b607089..b5e71f9c0 100644
+index f1b607089..6321ff45b 100644
 --- a/vllm/distributed/weight_transfer/ipc_engine.py
 +++ b/vllm/distributed/weight_transfer/ipc_engine.py
 @@ -26,8 +26,12 @@ from vllm.distributed.weight_transfer.packed_tensor import (
@@ -372,7 +372,7 @@ index f1b607089..b5e71f9c0 100644
 +
      def shutdown(self) -> None:
          pass
-@@ -493,4 +500,31 @@ class IPCWeightTransferEngine(
+@@ -493,4 +500,28 @@ class IPCWeightTransferEngine(
              url = f"{args.url}/update_weights"
              payload = {"update_info": http_fields}
              response = requests.post(url, json=payload, timeout=300)
@@ -384,8 +384,6 @@ index f1b607089..b5e71f9c0 100644
 +    finish_weight_update = SparseNCCLWeightTransferEngine.finish_weight_update
 +
 +    def _load_weights(self, weights: list[tuple[str, torch.Tensor]]) -> None:
-+        if len(weights) % 2:
-+            raise ValueError("Sparse IPC requires matching index/value pairs")
 +        patches = []
 +        for (name, indices), (value_name, values) in zip(
 +            weights[::2], weights[1::2], strict=True
@@ -393,14 +391,26 @@ index f1b607089..b5e71f9c0 100644
 +            if name != value_name:
 +                raise ValueError("Sparse IPC requires matching index/value pairs")
 +            param = self.model.get_parameter(name)
-+            if indices.numel() and (
-+                indices.min().item() < 0 or indices.max().item() >= param.numel()
-+            ):
-+                raise ValueError("Sparse IPC index is out of bounds")
-+            if indices.numel() > 1 and torch.any(
-+                indices[1:] <= indices[:-1]
-+            ).item():
-+                raise ValueError("Sparse IPC indices must be strictly increasing")
++            if indices.numel():
++                invalid = (indices[0] < 0) | (indices[-1] >= param.numel())
++                invalid |= torch.any(indices[1:] <= indices[:-1])
++                if invalid.item():
++                    raise ValueError(
++                        "Sparse IPC indices must be in bounds and strictly increasing"
++                    )
 +            patches.append(SparseWeightPatch(name, indices, values.to(param.dtype)))
 +        for patch in patches:
 +            SparseNCCLWeightTransferEngine._apply_patch(self, patch)
+diff --git a/vllm/distributed/weight_transfer/packed_tensor.py b/vllm/distributed/weight_transfer/packed_tensor.py
+index ce42c691f..21e0bd898 100644
+--- a/vllm/distributed/weight_transfer/packed_tensor.py
++++ b/vllm/distributed/weight_transfer/packed_tensor.py
+@@ -427,4 +427,6 @@ def packed_ipc_consumer(
+     return [
+-        (name, t.clone())
+-        for name, t in unpack_tensor(packed, names, shapes, dtypes, tensor_sizes)
++        (name, raw.clone().view(dtype).view(*shape))
++        for name, shape, dtype, raw in zip(
++            names, shapes, dtypes, packed.split(tensor_sizes)
++        )
+     ]

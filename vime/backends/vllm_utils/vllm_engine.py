@@ -612,9 +612,7 @@ def _compute_server_args(
         kwargs["max_model_len"] = args.rollout_max_context_len
 
     if args.colocate:
-        kwargs["weight_transfer_config"] = {
-            "backend": "sparse_ipc" if args.update_weight_mode == "delta" else "ipc"
-        }
+        kwargs["weight_transfer_config"] = {"backend": "sparse_ipc" if args.update_weight_mode == "delta" else "ipc"}
     else:
         kwargs["weight_transfer_config"] = {"backend": "nccl"}
 
