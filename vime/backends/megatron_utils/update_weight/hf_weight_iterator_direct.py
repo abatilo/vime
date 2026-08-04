@@ -35,7 +35,7 @@ class HfWeightIteratorDirect(HfWeightIteratorBase):
             )
             hf_named_tensors = self._convert_to_hf_named_tensors(megatron_full_params, megatron_local_param_infos)
             yield hf_named_tensors
-            del megatron_full_params
+            del hf_named_tensors, megatron_full_params
 
     def _convert_to_hf_named_tensors(self, megatron_full_params: Sequence[torch.Tensor], param_infos: list[ParamInfo]):
         hf_named_tensors = []

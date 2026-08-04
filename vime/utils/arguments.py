@@ -1752,6 +1752,7 @@ def _validate_update_weight_args(args) -> None:
         or getattr(args, "megatron_to_hf_mode", None) != "raw"
         or getattr(args, "megatron_config_path", None)
         or getattr(args, "custom_config_path", None)
+        or getattr(args, "use_fault_tolerance", False)
         or getattr(args, "rollout_external", False)
         or getattr(args, "vllm_config", None)
         or getattr(args, "vllm_quantization", None)
@@ -2021,6 +2022,7 @@ def vime_validate_args(args):
     if args.custom_config_path:
         with open(args.custom_config_path) as f:
             data = yaml.safe_load(f) or {}
+        data.pop("custom_config_path", None)
         for k, v in data.items():
             if hasattr(args, k):
                 logger.info(f"Warning: Argument {k} is already set to {getattr(args, k)}, will override with {v}.")

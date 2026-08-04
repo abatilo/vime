@@ -362,10 +362,10 @@ class UpdateWeightFromTensor:
                 snapshots.update(chunk_snapshots)
                 if not hf_named_tensors:
                     continue
-            refs, weight_refs = self._send_hf_params(hf_named_tensors)
-            pending.append((refs, weight_refs))
+            pending.append(self._send_hf_params(hf_named_tensors))
             if len(pending) >= max_inflight:
                 self._drain_ipc_updates(pending)
+            del hf_named_tensors
         self._drain_ipc_updates(pending)
         return snapshots
 

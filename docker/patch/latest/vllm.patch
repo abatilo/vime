@@ -325,14 +325,7 @@ diff --git a/vllm/distributed/weight_transfer/factory.py b/vllm/distributed/weig
 index a253363d7..0f3444748 100644
 --- a/vllm/distributed/weight_transfer/factory.py
 +++ b/vllm/distributed/weight_transfer/factory.py
-@@ -124,7 +124,13 @@ WeightTransferEngineFactory.register_engine(
- WeightTransferEngineFactory.register_engine(
-     "ipc",
-     "vllm.distributed.weight_transfer.ipc_engine",
-     "IPCWeightTransferEngine",
- )
--
-+
+@@ -130,2 +130,8 @@ WeightTransferEngineFactory.register_engine(
 +WeightTransferEngineFactory.register_engine(
 +    "sparse_ipc",
 +    "vllm.distributed.weight_transfer.ipc_engine",
@@ -340,15 +333,12 @@ index a253363d7..0f3444748 100644
 +)
 +
  WeightTransferEngineFactory.register_engine(
+     "sparse_nccl",
 diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/weight_transfer/ipc_engine.py
 index f1b607089..6321ff45b 100644
 --- a/vllm/distributed/weight_transfer/ipc_engine.py
 +++ b/vllm/distributed/weight_transfer/ipc_engine.py
-@@ -26,8 +26,12 @@ from vllm.distributed.weight_transfer.packed_tensor import (
- from vllm.distributed.weight_transfer.packed_tensor import (
-     DEFAULT_PACKED_BUFFER_SIZE_BYTES,
-     packed_ipc_consumer,
-     packed_ipc_producer,
+@@ -30,4 +30,8 @@ from vllm.distributed.weight_transfer.packed_tensor import (
  )
 -
 -
@@ -359,7 +349,7 @@ index f1b607089..6321ff45b 100644
 +
 +
  @dataclass
-@@ -275,6 +279,9 @@ class IPCWeightTransferEngine(
+@@ -275,5 +279,8 @@ class IPCWeightTransferEngine(
                  weights.append((name, weight))
 -
 -        self.model.load_weights(weights)
@@ -371,11 +361,7 @@ index f1b607089..6321ff45b 100644
 +        self.model.load_weights(weights)
 +
      def shutdown(self) -> None:
-         pass
-@@ -493,4 +500,28 @@ class IPCWeightTransferEngine(
-             url = f"{args.url}/update_weights"
-             payload = {"update_info": http_fields}
-             response = requests.post(url, json=payload, timeout=300)
+@@ -496 +503,25 @@ class IPCWeightTransferEngine(
              response.raise_for_status()
 +
 +
