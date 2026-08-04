@@ -96,3 +96,90 @@ The user required a speed-of-light, end-to-end sparse tensor synchronization pro
 4. Should the obsolete standalone proof Pod and both old ConfigMaps be removed after the user reviews the evidence?
 5. At what larger model size does receiver-time reduction exceed the current CPU sparse-scan cost end to end?
 6. Should a later implementation accept trainer-known changed tensors to avoid a complete CPU value scan?
+
+## Critic Review After Commit
+
+### Review Process
+1. Six fresh read-only critics reviewed exact commit 5e803241b83ac44c700277f0006aac9ed737e72a after the commit and before any further source edit.
+2. Large aggregate critic calls had stalled before this commit, so all six mandatory post-commit critics ran sequentially.
+3. Every critic inspected the exact commit, the cumulative pr-360...HEAD product diff, or a deliberately narrower exact source area.
+4. Critics focused on deletion safety, cumulative changed-line reduction, exact Qwen3.5 packed mappings, conceptual simplicity, failure lifecycle, distributed state, CUDA IPC lifetime, and final mandatory-versus-optional scope.
+5. Every critic left the worktree unchanged and clean.
+
+### Reviewer Roles and Verdicts
+1. Reviewer 1 audited the deleted proof, cumulative product diff, and retained evidence. It returned GO.
+2. Reviewer 1 confirmed no tracked import, package, test, documentation, or runtime dependency referenced either deleted file.
+3. Reviewer 1 confirmed the integrated live proof supersedes the direct non-packed proof and preserves historical evidence in Git history and notes.
+4. Reviewer 1 proposed merging duplicate Qwen3.5 packed-shard and linear-shape metadata to save approximately six or seven lines.
+5. Reviewer 2 audited that proposed metadata merge and validation order. It returned GO and ACCEPT.
+6. Reviewer 2 required shape validation to remain before flattening, dtype validation, snapshot comparison, and the unchanged-tensor continue.
+7. Reviewer 2 rejected moving validation into the later packing loop because unchanged tensors would bypass it.
+8. Reviewer 3 independently audited all exact Qwen3.5 mappings, focused tests, offsets, and exception order. It returned GO and ACCEPT.
+9. Reviewer 3 confirmed q/k/v, gate/up, qkv/z, and b/a mappings remain identical under a conservative third tuple field.
+10. Reviewer 3 explicitly confirmed the special in_proj_a offset remains correct.
+11. Reviewer 3 found no additional safe patch-local compression.
+12. Reviewer 4 audited conceptual simplicity and exact cumulative line count. It returned GO and ACCEPT.
+13. Reviewer 4 calculated that the merged mapping reduces cumulative product changes from 203 additions and 16 deletions to 196 additions and 16 deletions.
+14. Reviewer 4 therefore calculated an exact seven-line cumulative reduction.
+15. Reviewer 4 found no other safe independent cut.
+16. Reviewer 5 audited snapshot publication, version ordering, pause behavior, topology fences, receiver validation, and CUDA IPC lifetime. It returned NO-GO for current HEAD and ACCEPT for the metadata merge.
+17. Reviewer 5 found a branch-introduced test failure because _compute_server_args directly reads args.update_weight_mode from a historical fixture that omits the field.
+18. Reviewer 5 proposed getattr(args, "update_weight_mode", "full") to preserve the historical full IPC default.
+19. Reviewer 5 found that exception unwinding from ray.get can release packed CUDA IPC producer allocations while the receiver may still be cloning them after a lost acknowledgement.
+20. Reviewer 5 also noted that malformed later receiver patches can fail after earlier patches mutate state.
+21. Reviewer 5 confirmed clean-path snapshot and version ordering, wait-mode pause behavior, exact topology fences, and acknowledged one-inflight lifetime are correct.
+22. Reviewer 6 acted as the final mandatory-versus-optional adjudicator. It returned NO-GO for current HEAD and ACCEPT for the metadata merge.
+23. Reviewer 6 independently reproduced the _compute_server_args fixture regression and marked the getattr default as mandatory.
+24. Reviewer 6 marked process-lifetime retention of ambiguous CUDA IPC owners as mandatory.
+25. Reviewer 6 proposed one module-level list and one try-except around ray.get plus the gather barrier.
+26. Reviewer 6 required failed pending batches to remain rooted until process exit, with no pending.clear or torch.cuda.ipc_collect on the failure path.
+27. Reviewer 6 rejected an additional logical quarantine state machine as unnecessary for this proof.
+28. Reviewer 6 confirmed the existing fail-stop contract already prevents finish_weight_update and continue_generation after failure.
+29. Reviewer 6 confirmed the exact delta route rejects fault tolerance and requires Pod replacement instead of retry or resume.
+30. Reviewer 6 rejected complete two-pass receiver prevalidation as non-mandatory for this fail-stop proof.
+31. Reviewer 6 noted that per-request atomicity would not make a multi-request update transactional.
+32. Reviewer 6 rejected an additional producer synchronize as unnecessary because the receiver clones packed payload storage and synchronizes during validation and application.
+
+### Independently Reproduced Finding
+1. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+2. The test failed with AttributeError: 'types.SimpleNamespace' object has no attribute 'update_weight_mode'.
+3. The failure occurs at vime/backends/vllm_utils/vllm_engine.py line 615.
+4. This failure is branch-introduced and must be fixed in product code, not by changing the historical fixture.
+
+### Accepted Mandatory Changes
+1. Replace the direct args.update_weight_mode read in _compute_server_args with getattr(args, "update_weight_mode", "full").
+2. Preserve the historical default backend ipc when the field is absent.
+3. Add a module-level collection that roots ambiguous pending CUDA IPC updates until process exit.
+4. Wrap ray.get and the optional IPC gather barrier in _drain_ipc_updates with try-except BaseException.
+5. On any exception, extend the module-level collection with the complete pending batch and re-raise.
+6. Clear pending and run torch.cuda.ipc_collect only after acknowledged success.
+
+### Accepted Line Reduction
+1. Fold optional expected shapes into _QWEN35_PACKED_SHARDS as a third tuple field.
+2. Use None for q, k, v, gate, and up shards.
+3. Keep exact shapes for qkv, z, b, and a shards.
+4. Delete _QWEN35_LINEAR_SHAPES and its separator line.
+5. Keep the shape-validation loop in its current early position.
+6. Ignore the third tuple field in the later packing loop.
+7. Preserve table order, targets, predecessor tuples, validation order, and all offsets.
+8. This change removes exactly seven cumulative changed lines.
+
+### Rejected or Deferred Changes
+1. Restoring the deleted standalone proof was rejected. No critic found lost product behavior or lost canonical evidence.
+2. Adding a logical quarantine state machine was rejected for this fail-stop proof.
+3. Unconditional resume after failure was rejected because the receiver may contain partial weights.
+4. Same-receiver retry was rejected because a lost acknowledgement is ambiguous.
+5. Complete receiver two-pass prevalidation was deferred until retry, resume, or transactional semantics become supported.
+6. Multi-request transaction support was rejected as outside the exact proof scope.
+7. Additional synchronization was rejected as unnecessary for the current clone-before-view receiver path.
+8. Removing if snapshots was rejected because full-mode fixtures intentionally omit delta-only state.
+9. Removing topology, quantization, custom-config, fault-tolerance, or exact-model fences was rejected.
+10. Compressing the mapping or shape loop into dense expressions was rejected because it would reduce debuggability.
+
+### Required Next Step
+1. Append this review to the note on commit 5e803241 before editing.
+2. Implement only the two mandatory fixes and the approved seven-line reduction.
+3. Run the focused updater, argument, and vLLM-engine tests.
+4. Rebuild the exact nested vLLM patch in a fresh vLLM 0.25.1 worktree only if nested patch source changes.
+5. Commit the correction atomically with a verbose Git note.
+6. Spawn another fresh harsh critic family immediately after that commit.
