@@ -95,6 +95,7 @@ def _hf_validate_args(args, hf_config):
         return x == y
 
     errors = []
+    errors += ["delta requires the canonical Qwen3.5-0.8B checkpoint config"] if getattr(args, "update_weight_mode", "full") == "delta" and (tuple(getattr(hf_config, "architectures", None) or ()), tuple(getattr(getattr(hf_config, "text_config", hf_config), name, None) for name in ("model_type", "vocab_size", "hidden_size", "intermediate_size", "num_hidden_layers", "num_attention_heads", "num_key_value_heads", "head_dim", "attention_bias", "attention_dropout", "attn_output_gate", "tie_word_embeddings", "full_attention_interval", "linear_conv_kernel_dim", "linear_key_head_dim", "linear_num_key_heads", "linear_num_value_heads", "linear_value_head_dim", "mamba_ssm_dtype", "mtp_num_hidden_layers", "mtp_use_dedicated_embeddings", "max_position_embeddings", "partial_rotary_factor", "hidden_act", "rms_norm_eps")), tuple(getattr(getattr(hf_config, "text_config", hf_config), "layer_types", ()) or ()), tuple(getattr(getattr(hf_config, "text_config", hf_config), "mlp_only_layers", ()) or ()), str(getattr(getattr(hf_config, "text_config", hf_config), "dtype", None)), getattr(getattr(hf_config, "text_config", hf_config), "rope_parameters", None)) != (("Qwen3_5ForConditionalGeneration",), ("qwen3_5_text", 248320, 1024, 3584, 24, 8, 2, 256, False, 0.0, True, True, 4, 4, 128, 16, 16, 128, "float32", 1, False, 262144, 0.25, "silu", 1e-6), ("linear_attention", "linear_attention", "linear_attention", "full_attention") * 6, (), "torch.bfloat16", {"mrope_interleaved": True, "mrope_section": [11, 11, 10], "rope_type": "default", "rope_theta": 10000000, "partial_rotary_factor": 0.25}) else []
 
     # multimodal models have different config structure
     if hasattr(hf_config, "text_config"):
@@ -113,7 +114,6 @@ def _hf_validate_args(args, hf_config):
 
     for hf_config_name, megatron_config_name, compare_fn in [
         ("hidden_size", "hidden_size", equal),
-        ("vocab_size", "vocab_size", lambda x, y: getattr(args, "update_weight_mode", "full") != "delta" or x == y),
         ("num_attention_heads", "num_attention_heads", equal),
         ("num_hidden_layers", "num_layers", equal),
         ("intermediate_size", "ffn_hidden_size", equal),
