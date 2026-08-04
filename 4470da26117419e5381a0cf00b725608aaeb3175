@@ -139,3 +139,107 @@ Will the receiver-only speedup remain materially faster than full IPC after the 
 The proof still uses a checkpoint-backed iterator rather than a live Megatron actor. A full live actor proof remains future work.
 
 The sender still performs an O(N) CPU comparison before sparse transfer.
+
+## Post-Commit Critic Family for 4470da26
+
+The main agent spawned eight fresh, independent, read-only critics after commit 4470da26117419e5381a0cf00b725608aaeb3175. Every critic was instructed to read Git history with notes, inspect the exact commit against pr-360, avoid source and external mutations, prefer reductions in cumulative changed lines, and return GO or BLOCK with source-certain evidence. No critic changed a file, Git reference, image, registry object, or Kubernetes object.
+
+### Godel the 3rd — 019fcb90-dca2-7362-9a9e-cd00a8ac839a — BLOCK
+
+Godel confirmed that text_config selection, parser timing, and delta/full scoping are correct. Godel found that the existing field-table loop skips every field absent from the selected config. A delta checkpoint with no vocab_size therefore bypasses the new row. Godel proposed a separate two-line missing-field error.
+
+Decision: ACCEPT the missing-field defect, but replace the vocabulary-only row with one canonical construction check. The canonical check uses getattr defaults, so an absent field mismatches without a second source line.
+
+### Schrodinger the 3rd — 019fcb90-ddd8-70c0-956b-a54c5c42760e — GO
+
+Schrodinger confirmed the exact cumulative diff is 191 insertions and 16 deletions across seven files. Schrodinger found that the one-line vocabulary row is the smallest safe vocabulary-only fence. Schrodinger also independently rejected deleting _IPC_UPDATE_OWNERS because metadata escapes before ownership reaches pending.
+
+Decision: ACCEPT the minimality and ownership evidence. The broader canonical tuple will replace one inserted line with one inserted line, so the cumulative diff remains 191/16.
+
+### Planck the 3rd — 019fcb90-df8b-7230-8420-54c80432e491 — BLOCK
+
+Planck found that vocabulary alone does not bind checkpoint construction. _hf_validate_args discards the top-level config after selecting text_config and compares a limited field table. Another Qwen3_5Config can alter architectures, num_key_value_heads, head_dim, attention_bias, hybrid layer selection, linear-attention dimensions, MTP construction, or checkpoint dtype while preserving the same class name and parsed Megatron tuple.
+
+The updater constructor binds the parsed Megatron geometry, but it does not prove that the vLLM receiver config has the same packed QKV offsets, linear-attention shapes, parameter names, or dtype. For example, a receiver num_key_value_heads larger than args.num_query_groups changes packed K/V ranges. Sender indices can then target the wrong fused region or leave a suffix stale.
+
+Planck proposed replacing the new vocabulary row with one delta-only canonical checkpoint-construction tuple. The commit would be one insertion and one deletion relative to 4470da26, while the cumulative diff against pr-360 remains 191/16.
+
+Decision: ACCEPT. This is a concrete silent-corruption class, and a single exact tuple matches the deliberately narrow Qwen3.5-0.8B POC boundary.
+
+### Carson the 3rd — 019fcb90-e945-7573-bc24-e6ad2d19241f — GO
+
+Carson re-audited CUDA IPC ownership and immediate receiver application. Carson confirmed the global owner registry covers pre-return failures, pending covers returned work, and drain releases only after acknowledgement. Carson confirmed restoring receiver staging adds three lines and remains nontransactional.
+
+Decision: ACCEPT GO. No ownership or receiver change follows.
+
+### Huygens the 3rd — 019fcb90-e3a8-7301-bd32-c52f67e135c5 — GO
+
+Huygens confirmed that the vocabulary row is delta-only and historical direct callers default to full behavior. Huygens confirmed canonical Qwen3.5 text_config.vocab_size is 248320. Huygens found no full-mode regression.
+
+Decision: ACCEPT GO. The replacement canonical tuple will keep the same delta-only condition and full-mode behavior.
+
+### Mendel the 3rd — 019fcb90-e137-7a60-8f3d-40d6455d6a26 — BLOCK on independent build verification only
+
+Mendel found no source defect. Mendel confirmed exact commit, tree, branch cleanliness, and cumulative line count but did not independently recompute generated hashes before the stop request. Mendel requested a zero-line read-only hash gate.
+
+Decision: ACCEPT the operational gate. The main agent will create a new exact archive, reapply the nested patch, lint, compile, and recompute all source hashes before BuildKit starts. The image build will assert those hashes again.
+
+### McClintock the 3rd — 019fcb90-ed50-7281-bffe-adaca84ae2f6 — GO
+
+McClintock found no source-certain blocker for the fenced POC. State publication follows transfer completion. CUDA owners survive acknowledgement and barrier. The receiver validates supported pair names, bounds, and ordering.
+
+Decision: ACCEPT GO. No source change follows.
+
+### Socrates the 3rd — 019fcb90-efa8-7673-b831-2f23cbcaf051 — GO
+
+Socrates traced canonical config validation, actor updater selection, sparse_ipc backend selection, bitwise delta discovery, fused mapping, CUDA IPC export, global owner rooting, clone-before-view, sparse index_copy_, acknowledgement, snapshot publication, version publication, and generation resume. Socrates required direct sparse, fused packed-shard, and full IPC control runtime proofs.
+
+Decision: ACCEPT GO and the runtime gate.
+
+### Main-Agent Exact Config Inspection
+
+The main agent queried the exact mounted /scratch/models/Qwen3.5-0.8B configuration in the running predecessor proof Pod with explicit context inference-dev-eu-n-04a.
+
+The top-level config is Qwen3_5Config. Its architectures list is ["Qwen3_5ForConditionalGeneration"].
+
+The selected text config is Qwen3_5TextConfig. Relevant canonical construction values are:
+
+1. model_type qwen3_5_text.
+2. vocab_size 248320.
+3. hidden_size 1024.
+4. intermediate_size 3584.
+5. num_hidden_layers 24.
+6. num_attention_heads 8.
+7. num_key_value_heads 2.
+8. head_dim 256.
+9. attention_bias false.
+10. attention_dropout 0.0.
+11. attn_output_gate true.
+12. tie_word_embeddings true.
+13. full_attention_interval 4.
+14. layer_types equal three linear-attention layers then one full-attention layer, repeated six times.
+15. linear_conv_kernel_dim 4.
+16. linear_key_head_dim 128.
+17. linear_num_key_heads 16.
+18. linear_num_value_heads 16.
+19. linear_value_head_dim 128.
+20. mamba_ssm_dtype float32.
+21. mtp_num_hidden_layers 1.
+22. mtp_use_dedicated_embeddings false.
+23. mlp_only_layers empty.
+24. dtype torch.bfloat16.
+25. hidden_act silu.
+26. max_position_embeddings 262144.
+27. partial_rotary_factor 0.25.
+28. rms_norm_eps 1e-6.
+29. rope_parameters with default rope type, theta 10000000, partial factor 0.25, interleaved MRoPE, and sections 11, 11, 10.
+
+### Main-Agent Reconciliation
+
+Replace the vocabulary-only comparison row with one delta-only exact construction comparison before text_config selection. The comparison will normalize architectures, scalar construction fields, layer_types, mlp_only_layers, dtype, and rope_parameters. Any absent field resolves to None or an empty tuple and fails the canonical comparison.
+
+This replacement changes one line to one line relative to 4470da26. Against pr-360, vime/backends/megatron_utils/arguments.py remains one added line. The full cumulative diff remains 191 insertions and 16 deletions.
+
+The exact construction check is deliberately strict. The POC supports only the mounted dense, unquantized Qwen3.5-0.8B configuration. It does not claim compatibility with another Qwen3_5Config variant.
+
+No source edit, image build, registry push, or Kubernetes mutation occurred before this complete critic reconciliation was attached to 4470da26.
