@@ -162,3 +162,15 @@ The reconciled result is BLOCK until one argument rewrite lands. The next commit
 ## Note Wording Correction
 
 The original Hints for Future Agents section said that a falsey or absent model_name causes checkpoint identity derivation. The precise behavior is narrower. Only model_name=None selects type(self.hf_config).__name__.lower() in actor.py. A missing attribute raises AttributeError when the actor accesses self.args.model_name. An empty string is passed to the updater and fails the exact qwen3_5config constructor fence. The validator preserves those prior behaviors. Supported parsed startup input always contains model_name and defaults it to None.
+
+## Late Critic Result Correction
+
+Banach the 3rd returned after the post-commit review summary had already described it as incomplete. Its completed result replaces that process description.
+
+Banach returned BLOCK. It identified the source-certain accepted route --vllm-dtype=float16. The sender remains BF16 because delta rejects fp16, while the receiver silently converts sparse values to the FP16 live parameter dtype. It also identified receiver config, revision, loader, and registry overrides, plus broader sender-model variation outside the exact recipe. It confirmed physical topology and transport fail-stop behavior.
+
+The next argument correction will therefore do three things in one ordered validator rewrite. It will reject non-default vllm_dtype and vllm_load_format values. It will reject truthy vllm_hf_config_path, vllm_hf_overrides, vllm_model_class_overrides, vllm_revision, and vllm_code_revision values. It will retain the existing model_name, vllm_quantization, FP16, MXFP8, and NVFP4 fences.
+
+Banach also proposed deleting import os and the updater-side VLLM_USE_V1 setdefault because the receiver subprocess sets the same variable. That reduction requires a separate history and behavior audit after the argument correction. It must not be bundled into the route commit.
+
+The trusted proof remains limited to the canonical Qwen3.5-0.8B recipe and default model loader. A complete production manifest and every possible Megatron or vLLM configuration override remain outside this POC. The validator corrections cover the concrete silent receiver mismatches found by the completed fleet without attempting a speculative universal policy engine.
