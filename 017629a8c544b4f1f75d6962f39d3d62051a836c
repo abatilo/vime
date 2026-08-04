@@ -64,3 +64,24 @@ None.
 4. Will the integrated sparse proof pass cold, unchanged, and changed synchronization?
 5. Will the ordinary full IPC comparison pass?
 6. Can the old 241-line proof then be deleted?
+
+## Critic Review After Commit
+
+### Review Family
+1. Godel the 2nd reviewed ordinary text-patch semantics.
+2. Carver the 2nd reviewed generated-source identity.
+3. Hypatia the 2nd reviewed optional nested metadata.
+4. Epicurus the 2nd reviewed cumulative minimality and evidence retention.
+5. Pasteur the 2nd reviewed runtime-source invariance.
+6. Galileo the 2nd acted as the exact-commit image-build gate.
+7. Gibbs the 2nd looked for BuildKit application failures.
+8. Wegener the 2nd acted as the final adversarial reviewer.
+
+### Verdict
+1. All eight critics approved the derivative image build from exact commit 017629a8c544b4f1f75d6962f39d3d62051a836c.
+2. No critic confirmed a build blocker.
+3. The build context must be regenerated from 017629a8 and must not reuse e492ddcb.
+4. Ordinary git apply must remain in use. Do not use --3way.
+5. No further branch-relative line reduction was confirmed safe before build.
+6. One critic noted older index metadata is technically optional, but deleting base PR 360 lines would increase the cumulative changed-line count. That proposal was rejected.
+7. The 241-line standalone proof remains until integrated replacement evidence succeeds.
