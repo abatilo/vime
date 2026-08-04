@@ -1,0 +1,109 @@
+## Conversation
+
+The user asked for a speed-of-light, end-to-end sparse CUDA IPC delta proof on top of VIME PR 360. Every product edit must be an atomic commit with an extremely verbose Git note. Every commit must then receive a fresh family of harsh critics focused on correctness and cumulative line reduction.
+
+Commit 313af1fc added the one-line FP16 delta fence found by the previous final interface audit. Eight fresh critics reviewed that exact commit. Seven returned GO. Poincare the 2nd returned NO-GO after reproducing another late failure: --fp8-param-gather creates MXFP8Tensor parameters that cannot pass the sparse sender's ordinary tensor flattening path. The failure happened after inference paused. This commit adds the smallest possible early fence for that known unsupported representation.
+
+## Actions
+
+1. Read the complete Git note on parent commit 313af1fc before editing.
+2. Spawned eight fresh read-only post-313af1fc critics.
+3. Assigned reviews for dtype behavior, configuration matrices, one-line minimality, full-mode regression, partial argument namespaces, build identity, cumulative validation holes, and simplicity.
+4. Collected seven GO verdicts and one reproducible NO-GO.
+5. Appended the full reconciled critic result to the Git note on 313af1fc before editing.
+6. Traced --fp8-param-gather to fp8_model_init and MXFP8Tensor parameters.
+7. Confirmed the sparse sender expects ordinary torch tensors that support detach, flatten, CPU snapshot, and bitwise views.
+8. Confirmed the reproduced failure occurred only after pause_generation, flush_cache, and start_weight_update.
+9. Added exactly one condition to the existing delta validation fence: or getattr(args, "fp8_param_gather", False).
+10. Added no helper, abstraction, dependency, comment, test, manifest, nested vLLM change, actor change, or updater change.
+11. Ran an inline validation smoke through the repository's dependency-stub loader.
+12. Confirmed the supported narrow namespace with fp16=False and fp8_param_gather=False passes validation.
+13. Confirmed fp16=True raises NotImplementedError.
+14. Confirmed fp8_param_gather=True raises NotImplementedError.
+15. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+16. Pytest collected 25 tests and reported 25 passed, 2 warnings in 1.02 seconds.
+17. The warnings were the existing pynvml deprecation and missing local Megatron package warnings.
+18. Ran Ruff on vime/utils/arguments.py.
+19. Ruff reported All checks passed.
+20. Ran Python 3.10 compilation on vime/utils/arguments.py.
+21. Compilation completed successfully.
+22. Ran git diff --check.
+23. Ran git diff --cached --check.
+24. Both diff checks completed with no output.
+25. Confirmed the staged diff contained one insertion in one product file.
+26. Committed with message fix: reject FP8 delta parameter gather.
+27. The exact commit is 76778aa073e245165ef7271b045b27b2c0f261a2.
+28. Its Git tree is 5ca4fa8ffd0061ad3b8e17b03c9db93ccff288ca.
+29. The updater remains byte-identical with SHA-256 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+30. The new arguments.py SHA-256 is 7f8587b8503e6598285224d148b84b90424a5da72fcb0153f55a51e441b49086.
+31. The cumulative product diff against pr-360 is now 198 additions and 16 deletions across six files.
+32. The worktree was clean after the commit.
+33. No registry object, Kubernetes object, evidence file, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+No command or implementation error occurred while applying and verifying this one-line fence.
+
+The MXFP8 failure was a defect in the parent validation surface, not a failure introduced by this commit. The exact reproduced exception reported by the critic was:
+
+ValueError: Attempted to make view with size=(1024,) from MXFP8 tensor with shape=(32, 32).
+
+The predecessor exact-image proof remains historical evidence only. It binds 13a528db, not this commit.
+
+## Dead Ends
+
+Adding MXFP8Tensor delta support was rejected. Supporting that representation would require understanding Transformer Engine storage, conversion, snapshot, comparison, and receiver semantics. That is outside the narrow proof.
+
+Changing _make_sparse_updates to coerce MXFP8Tensor was rejected. An implicit conversion would hide precision and storage semantics and increase changed lines.
+
+Adding a second validation function was rejected. The existing delta fence is the single explicit boundary for unsupported configurations.
+
+Adding a unit test was rejected because the user explicitly said committed tests were unnecessary for this POC. The direct smoke exercised both rejected flags and the accepted path.
+
+Combining the fp16 and fp8_param_gather conditions into a helper was rejected because two direct Boolean predicates are simpler and smaller.
+
+## Hints for Future Agents
+
+Delta mode now rejects both ordinary FP16 and FP8 parameter gather before actor creation.
+
+The normal Megatron parser selects BF16 when fp16 is false.
+
+The sparse updater still has a late BF16 and FP32 guard as defense in depth for callers that bypass argument validation.
+
+Do not attempt to support MXFP8Tensor by treating it as an ordinary torch.Tensor.
+
+The exact updater and nested vLLM patch remain unchanged from the fully proven predecessor image.
+
+A fresh post-76778aa0 critic family is mandatory before any immutable image build.
+
+The final image must archive exact commit 76778aa073e245165ef7271b045b27b2c0f261a2 and label exact tree 5ca4fa8ffd0061ad3b8e17b03c9db93ccff288ca.
+
+Every Kubernetes command must include --context inference-dev-eu-n-04a.
+
+The predecessor proof Pods consume three GPUs on node s3prn9j4 and must be removed by exact UID before final replacement Pods can run.
+
+Persisted predecessor evidence remains under /mnt/local/vime-delta-poc/evidence.
+
+Do not push the branch or refs/notes/commits unless the user requests it.
+
+## Codebase Discoveries
+
+--fp8-param-gather changes the training parameter representation itself, not only a wire or vLLM quantization choice.
+
+The existing vllm_quantization and quantization_config fences do not cover training-side FP8 parameter gather.
+
+An ordinary dtype check in _make_sparse_updates is too late for MXFP8Tensor because flattening can fail before the code reaches flat.dtype.
+
+Early argument rejection is therefore the only simple POC behavior.
+
+## Open Questions
+
+Will the fresh post-76778aa0 critic family identify another training parameter representation that reaches the sparse sender?
+
+Will the exact 76778aa0 image preserve all prior updater and nested vLLM hashes?
+
+Will the direct, full-control, and fused-shard proofs reproduce on the exact final image?
+
+The proof still uses a checkpoint-backed iterator instead of a live Megatron actor.
+
+The sender's O(N) CPU comparison remains the next performance bottleneck.
