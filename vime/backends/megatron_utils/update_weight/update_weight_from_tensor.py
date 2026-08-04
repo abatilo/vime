@@ -368,10 +368,8 @@ class UpdateWeightFromTensor:
         snapshots = {}
         for name, tensor in hf_named_tensors:
             for source, (_, _, shape) in _QWEN35_PACKED_SHARDS.items():
-                if shape is not None and source in name:
-                    if tuple(tensor.shape) != shape:
-                        raise NotImplementedError("Sparse IPC delta updates require Qwen3.5-0.8B tensor shapes")
-                    break
+                if shape is not None and source in name and tuple(tensor.shape) != shape:
+                    raise NotImplementedError("Sparse IPC delta updates require Qwen3.5-0.8B tensor shapes")
             flat = tensor.detach().flatten()
             if flat.dtype not in (torch.bfloat16, torch.float32):
                 raise NotImplementedError("Sparse IPC delta updates require BF16 or FP32 weights")
@@ -410,8 +408,7 @@ class UpdateWeightFromTensor:
         if self._ipc_gather_group is not None:
             dist.barrier(group=self._ipc_gather_group)
         for _, owner in pending:
-            if owner is not None:
-                _IPC_UPDATE_OWNERS.pop(id(owner), None)
+            _IPC_UPDATE_OWNERS.pop(id(owner), None)
         pending.clear()
         torch.cuda.ipc_collect()
 
