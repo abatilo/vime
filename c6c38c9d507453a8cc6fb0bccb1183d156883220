@@ -166,3 +166,26 @@ The proof still uses a checkpoint-backed iterator rather than a live Megatron ac
 The proof still excludes visual and MTP tensor updates.
 
 The sender still performs an O(N) CPU comparison before transfer.
+
+## Post-Commit Source Critic Gate
+
+The mandatory post-c6c38c9d source gate is complete. Eight independent critics returned GO. No critic found a source-certain blocker or a safe line reduction that preserves the proof scope.
+
+Completed critics:
+
+1. Epicurus the 3rd, 019fcba9-75a1-7c02-820a-89717cd178f7. It verified that explicit empty text and vision lists and explicit None vision dtype pass, while absent fields fail through sentinels. It confirmed that the vision fence does not expand the update scope.
+2. Dalton the 3rd, 019fcba9-76f7-7713-93dd-338149c6d132. It traced pinned vLLM visual-module construction and found no omitted vision field that changes parameter names or shapes.
+3. Hilbert the 3rd, 019fcba9-7887-7243-aaab-05c8498cb68d. It verified the missing text sentinel and found no remaining text field that can silently alter storage construction.
+4. Kepler the 3rd, 019fcba9-7c8f-7563-8de0-274e349826c5. It verified that the fence and sparse conversion are delta-only and that full mode still selects ordinary ipc.
+5. Darwin the 3rd, 019fcba9-82f8-7991-9dbc-3b4832b43866. It found no new source-certain blocker and independently confirmed the cumulative line impact.
+6. Confucius the 3rd, 019fcba9-86fc-7322-adef-134608289abc. It verified the final commit, tree, nested patch hash, generated vLLM hashes, exact build base, and language-only proof scope.
+7. Mill the 3rd, 019fcba9-8a1a-7670-9a47-97e8c5be84fc. It traced acknowledgement, snapshot, receiver validation, backend selection, and the required post-build evidence.
+8. Avicenna the 3rd, 019fcbb1-fa1f-77f2-9a87-8f310e91f43d. It performed a rapid independent notes, diff, and scope check. It returned GO, found no safe line reduction, and confirmed the cumulative diff.
+
+Every completed critic independently accepted the exact proof boundary: dense Qwen3.5-0.8B, one actor GPU, one colocated vLLM GPU, language tensors only, sparse CUDA IPC delta, and unchanged full IPC. Visual and MTP updates remain out of scope.
+
+The exact cumulative diff against pr-360 remains 191 insertions and 16 deletions across seven files. The final commit itself remains one insertion and one deletion. No source changed during this gate.
+
+Two reviewer attempts did not complete. Sartre the 3rd, 019fcba9-7a3f-7c02-aae0-b2bdc6aaad34, remained running after an explicit request for a concise verdict and was closed. Ramanujan the 3rd, 019fcbaf-66d1-7092-8698-e83fd356f73c, also remained running after an explicit stop request and was closed. Neither returned a finding, and neither was counted among the eight completed verdicts. Avicenna replaced those incomplete attempts.
+
+Main-agent reconciliation: all concrete critic findings agree with the already verified source and scope. No source edit is justified. The immutable ARM64 build may proceed from commit c6c38c9d507453a8cc6fb0bccb1183d156883220 and tree 7f8202d59edd9e2695d8ede2c6f4186f92e4431a.
