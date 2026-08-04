@@ -1,0 +1,161 @@
+## Conversation
+
+The user asked for a speed-of-light, end-to-end sparse delta synchronization proof of concept. The user requires frequent atomic commits and a new family of harsh but fair critics after every commit. Critics must focus on reducing cumulative changed lines while preserving functional correctness. The user permits proof-of-concept code without committed tests or explanatory comments. The repository AGENTS.md requires an extremely verbose Git note on every commit.
+
+Parent commit 4470da26117419e5381a0cf00b725608aaeb3175 added a one-line delta-only Hugging Face vocabulary comparison. Its mandatory eight-agent critic family found that a missing vocab_size bypassed the field table and that another Qwen3_5Config could preserve vocabulary while changing packed attention offsets, hybrid layer layout, parameter names, shapes, or dtype. This commit replaces the vocabulary-only row with one exact canonical checkpoint-construction comparison. The cumulative diff remains unchanged.
+
+## Actions
+
+1. Read the complete Git note on parent 4470da26 before reviewing or editing.
+2. Spawned eight fresh, independent, read-only critics against exact parent 4470da26.
+3. Required every critic to read Git history with notes and inspect cumulative 191/16 behavior.
+4. Collected reports for vocabulary semantics, minimality, model-construction gaps, owner lifetime, full-mode regressions, build readiness, whole-diff correctness, and final protocol signoff.
+5. Appended all eight reports, identifiers, findings, and decisions to the Git note on 4470da26 before editing.
+6. Closed all eight critic agents after recording the review.
+7. Accepted Godel the 3rd's finding that absent config fields skip the comparison table.
+8. Accepted Planck the 3rd's source trace showing another Qwen3_5Config can alter packed K/V ranges and silently misplace sparse fused indices.
+9. Rejected additional field-table rows because they increase cumulative lines and still require a separate missing-field path.
+10. Chose one exact canonical construction tuple because the POC deliberately supports only dense, unquantized Qwen3.5-0.8B.
+11. Queried the exact mounted checkpoint in vime-sparse-e2e-13a528db-a with explicit context inference-dev-eu-n-04a.
+12. Recorded the top-level Qwen3_5Config architecture list.
+13. Recorded all relevant Qwen3_5TextConfig construction fields.
+14. Recorded the exact 24-entry hybrid layer_types sequence.
+15. Recorded all linear-attention head and convolution dimensions.
+16. Recorded MTP construction fields.
+17. Recorded dtype torch.bfloat16.
+18. Recorded rope_parameters.
+19. Added one delta-only conditional error expression immediately after errors initialization.
+20. Normalized the top-level architectures list to a tuple.
+21. Normalized all selected scalar text fields into an ordered tuple.
+22. Normalized layer_types and mlp_only_layers into tuples.
+23. Normalized dtype with str so the check does not require a new torch import.
+24. Compared rope_parameters by value.
+25. Used getattr defaults for every field, so a missing field fails the exact tuple.
+26. Removed the vocabulary-only table row.
+27. Kept the existing text_config selection and general Hugging Face field validation unchanged.
+28. Kept full mode and historical callers without update_weight_mode unchanged.
+29. Used apply_patch for the one-line insertion and one-line deletion.
+30. Ran git diff --check. It completed with no output.
+31. Ran Ruff on vime/backends/megatron_utils/arguments.py. Ruff reported All checks passed.
+32. Ran Python 3.10 compilation on the same file. Compilation passed.
+33. Confirmed the commit changes one product file with one insertion and one deletion.
+34. Confirmed the cumulative diff against pr-360 remains 191 insertions and 16 deletions across seven files.
+35. Confirmed vime/backends/megatron_utils/arguments.py remains one cumulative insertion and zero deletions.
+36. Ran the 25 focused updater, argument, and backend-selection tests.
+37. Pytest reported 25 passed, 2 warnings in 0.89 seconds.
+38. The warnings were the existing pynvml deprecation and missing local Megatron package warnings.
+39. Ran /tmp/vime-sparse-e2e.WliQis/quarantine_smoke.py with PYTHONPATH=.
+40. The ownership smoke reported quarantine and merged metadata smoke passed.
+41. Ran a dedicated canonical checkpoint construction matrix against the exact _hf_validate_args function.
+42. Confirmed the canonical top and text configuration passes delta validation.
+43. Confirmed a missing vocab_size fails.
+44. Confirmed num_key_value_heads 4 fails.
+45. Confirmed a reversed hybrid layer layout fails.
+46. Confirmed float32 checkpoint dtype fails.
+47. Confirmed another top-level architecture fails.
+48. Confirmed a changed rope theta fails.
+49. Confirmed all six failures include the canonical Qwen3.5-0.8B error.
+50. Confirmed full mode accepts the noncanonical construction fields.
+51. Confirmed a historical caller without update_weight_mode accepts the noncanonical construction fields.
+52. Evaluated the exact construction tuple against the real mounted AutoConfig inside the predecessor vLLM container.
+53. The live check printed mounted canonical checkpoint construction tuple passed.
+54. Staged only vime/backends/megatron_utils/arguments.py.
+55. Ran git diff --cached --check. It completed with no output.
+56. Inspected the complete staged one-line replacement.
+57. Committed with message fix: bind delta checkpoint construction.
+58. The exact commit is bb79bdc46e9be22109d1b600d74bfc4bd396b297.
+59. The exact Git tree is ddfeecb34a62dca741c08dba2cdeefc57b5c3b6b.
+60. vime/backends/megatron_utils/arguments.py SHA-256 is 382dff103374f1e49855a7bf654901c3d155b2c7d851124c2932211d771b5cb1.
+61. docker/patch/latest/vllm.patch remains byte-identical at be565ffc0ed9117f8397e645cfce490f2533944aae7f84337304958f03b1bc47.
+62. vime/utils/arguments.py remains byte-identical at b2c014d7564f7933acaba3a7754a92dfa82db784adb51eeda9006b032f344879.
+63. update_weight_from_tensor.py remains byte-identical at 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+64. Confirmed the worktree was clean after the commit.
+65. No image, registry object, Kubernetes object, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+The first exact mounted-config inspection used a local heredoc with kubectl exec but omitted -i. Kubectl did not forward stdin to the remote Python process. The command exited successfully with no output, which could have been mistaken for a valid empty result. The command was rerun with kubectl exec -i and printed the complete configuration.
+
+No source edit, lint, compile, focused test, ownership smoke, construction matrix, mounted tuple check, staging, or commit command failed.
+
+The canonical construction line is intentionally long. Formatting the same comparison as a helper, constant table, or multi-line predicate would increase cumulative changed lines. Ruff accepts the line under the repository configuration.
+
+## Dead Ends
+
+Keeping only the vocabulary row is rejected. It permits absent vocabulary and other Qwen3.5 construction variants.
+
+Adding a separate missing-vocabulary block is rejected because the exact tuple handles missing fields without another line.
+
+Adding separate rows for num_key_value_heads, head_dim, attention_bias, output gating, linear-attention dimensions, MTP, dtype, and layer layout is rejected because it adds lines and still does not bind top-level architectures.
+
+Binding only the Qwen3_5Config class name is rejected because different instances can carry different construction fields.
+
+Comparing a path basename or _name_or_path is rejected because paths are mutable and do not prove configuration identity.
+
+Hashing a serialized config is rejected because it requires imports, normalization rules, and version-sensitive non-construction fields.
+
+Extracting a helper or module-level canonical table is rejected because this is one POC use and would increase concepts and changed lines.
+
+Deleting owner lifetime lines remains rejected because global ownership covers pre-return failure intervals that pending cannot cover.
+
+Restoring receiver staging remains rejected because it adds three lines and does not make application transactional.
+
+Adding committed tests remains rejected because the user did not request them. Focused tests and exact external matrices passed.
+
+## Hints for Future Agents
+
+Read this note and the complete post-commit critic review on 4470da26 before changing checkpoint construction validation.
+
+The exact final candidate commit is bb79bdc46e9be22109d1b600d74bfc4bd396b297 until a later critic finds another required source change.
+
+The exact mounted configuration must match every field in the one-line tuple. This strictness is intentional.
+
+Do not loosen architectures, num_key_value_heads, head_dim, layer_types, linear-attention dimensions, MTP fields, dtype, or rope parameters without a new end-to-end proof.
+
+Full mode and callers without update_weight_mode intentionally bypass the exact tuple.
+
+The nested patch and generated vLLM hashes remain unchanged.
+
+The final generated factory.py SHA-256 remains 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793.
+
+The final generated ipc_engine.py SHA-256 remains 30625ff4dbb4984cdc5d4843c98ce6e41b43da1864ab1a7568002072bc28976c.
+
+The final generated packed_tensor.py SHA-256 remains 64fa8c8dd9258a3a6b9a6e0c2bafa4efe074ccf3d6f387b0da74f8339d10f095.
+
+A fresh post-bb79bdc4 critic family is mandatory before BuildKit starts.
+
+Build from a fresh Git archive and immutable ARM64 base digest.
+
+Every Kubernetes command must use --context inference-dev-eu-n-04a.
+
+Do not push the branch or refs/notes/commits unless the user explicitly asks.
+
+## Codebase Discoveries
+
+The Qwen3.5 top-level architecture list controls receiver model implementation selection separately from the text config class name.
+
+num_key_value_heads and head_dim determine packed QKV storage ranges. They must match sender num_query_groups and kv_channels.
+
+The 0.8B checkpoint uses a repeated three-linear-one-full layer pattern across 24 layers.
+
+Linear-attention storage also depends on five dedicated head and convolution dimensions.
+
+The checkpoint carries one MTP hidden layer but does not use dedicated MTP embeddings.
+
+The direct config dtype object stringifies as torch.bfloat16.
+
+A single normalized tuple can bind all current construction fields and reject absent fields without new imports.
+
+## Open Questions
+
+Will the mandatory post-bb79bdc4 critic family approve the exact construction tuple and unchanged 191/16 cumulative diff?
+
+Will the final exact archive, BuildKit image, and in-container source hashes agree?
+
+Will direct sparse, full IPC control, and fused packed-shard proofs pass on bb79bdc4?
+
+Will receiver-only sparse latency remain materially below full IPC latency?
+
+The proof still uses a checkpoint-backed iterator rather than a live Megatron actor.
+
+The sender still performs an O(N) CPU comparison before transfer.
