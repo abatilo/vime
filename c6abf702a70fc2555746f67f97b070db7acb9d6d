@@ -138,3 +138,13 @@ Eight fresh read-only critics reviewed exact commit c6abf702a70fc2555746f67f97b0
 8. Russell the 3rd returned GO for the declared proof envelope. It found no source-certain blocker and no reduction. It emphasized that the existing cluster proof binds 13a528db, so an exact-image rerun remains mandatory.
 
 The reconciled result is BLOCK. Two independent fixes remain. First, remove the redundant empty-dictionary branch as an isolated minimality commit. Second, reject the Transformers vLLM model implementation as an isolated correctness commit. Each commit must receive its own fresh critic family before work moves to the image build.
+
+## Rejected Minimality Finding After Execution
+
+Hypatia the 3rd's proposed empty-dictionary branch deletion was tested before commit and rejected.
+
+The source constructor initializes _delta_snapshot for normal runtime instances. However, the established full-mode tests construct minimal instances without delta-only state. The existing if snapshots predicate avoids touching _delta_snapshot when full mode returns an empty dictionary. Deleting the predicate caused six focused full-mode tests to fail with AttributeError: 'UpdateWeightFromTensor' object has no attribute '_delta_snapshot' at update_weight_from_tensor.py line 316.
+
+The failing tests were test_colocated_lifecycle_uses_pause_flush_and_weight_transfer_apis, test_colocated_mtp_updates_target_then_draft_from_fresh_weight_stream, test_send_via_ipc_dispatches_update_weights_from_tensor_with_version, test_send_via_ipc_dispatches_update_weights_from_tensor_coordinator_multi_gpu, test_colocated_update_waits_in_bounded_batches, and test_non_leader_skips_start_finish_and_merged_rpc.
+
+The proposed one-line reduction was reverted before staging. The worktree is clean. No commit was created because no product change survived verification. The branch remains exact c6abf702a70fc2555746f67f97b070db7acb9d6d. The if snapshots predicate remains intentional full-mode isolation, not merely an empty-dictionary optimization.
