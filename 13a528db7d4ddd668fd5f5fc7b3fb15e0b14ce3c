@@ -92,3 +92,57 @@ Will the immutable 13a528db image pass sparse cold, unchanged, and changed passe
 Will final evidence bind the exact commit, Git tree, updater source hash, nested vLLM hashes, registry digest, runtime image ID, Pod UID, and CUDA identity?
 
 The final proof still uses a checkpoint-backed iterator rather than a live Megatron training actor. Converter-level proof remains a separate future milestone if required.
+
+## Critic Review After Commit
+
+### Review Family and Verdict
+
+1. Four fresh, read-only critics reviewed exact commit 13a528db and cumulative `pr-360...13a528db`.
+2. Mendel the 2nd proved control-flow equivalence for zero, one, and hypothetical multiple source matches.
+3. Tesla the 2nd audited exact Qwen source ordering, dynamic offsets, all fused ranges, and changed indices.
+4. Russell the 2nd audited CUDA IPC ownership, acknowledgement, synchronization, and fail-stop behavior.
+5. Hubble the 2nd audited full-mode compatibility, tests, nested patch provenance, and evidence boundaries.
+6. All four critics returned GO for the immutable-image build.
+7. No critic found a semantic regression, hidden mapping change, offset corruption, lifetime change, weakened failure behavior, or further functional simplification.
+8. Every critic left the exact commit worktree clean and unchanged.
+
+### Confirmed Equivalence
+
+1. Zero matches execute neither old nor new body.
+2. One match executes both old and new body once for the same table entry.
+3. Hypothetical multiple matches execute both old and new body for every match in identical insertion order.
+4. Source `name` remains immutable throughout the loop.
+5. Target replacements and offset additions therefore occur in the same sequence.
+6. The nine actual source patterns have no overlap in the exact checkpoint.
+7. Dynamic sizes, predecessor sums, snapshots, request payloads, owner state, and wire format are unchanged.
+
+### Cumulative Correctness
+
+1. The exact dynamic starts remain q 0, k 4194304, v 4718592, gate 0, up 3670016, qkv 0, z 6291456, b 0, and a 16384.
+2. All audited fused target ranges are contiguous and in bounds.
+3. Changed indices remain strictly increasing after offset addition.
+4. CUDA IPC storage remains rooted before metadata escapes.
+5. Owner release remains after Ray acknowledgement and the optional slot barrier.
+6. The receiver remains clone-before-view and synchronizes accelerator work before acknowledgement.
+7. Ambiguous failure still retains storage and prevents snapshots, versions, and generation resume.
+8. Ordinary full IPC remains the default path and continues to use `model.load_weights`.
+
+### Verification Record
+
+1. The focused suite passed 25 tests with two existing warnings.
+2. The broader related suite passed 75 tests and retained one unrelated Python 3.10 `HTTPError.add_note` baseline failure.
+3. Ruff, Python compilation, ownership smoke, mapping smoke, validator smoke, backend-selection smoke, and diff checks passed.
+4. The complete nested patch applies to pristine vLLM v0.25.1 commit 752a3a504485790a2e8491cacbb35c137339ad34.
+5. Generated nested vLLM files passed lint and compilation and matched recorded SHA-256 values.
+6. The exact approved commit is 13a528db7d4ddd668fd5f5fc7b3fb15e0b14ce3c.
+7. Its Git tree is 0fb6f7c8113457d2cc0d011e2b0a280e3f36a4f6.
+8. Its updater source SHA-256 is 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+9. The cumulative product diff is 196 additions and 16 deletions across six files.
+
+### Build Authorization
+
+1. The critic gate authorizes an immutable image build from exact commit 13a528db7d4ddd668fd5f5fc7b3fb15e0b14ce3c.
+2. The build must archive that exact Git commit rather than copy a mutable worktree.
+3. The image must attest commit, updater hash, and the three nested vLLM hashes.
+4. Runtime sparse and full-control evidence remains mandatory before final acceptance.
+5. No further source edit is planned unless the exact image or live proof exposes a functional defect.
