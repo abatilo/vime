@@ -359,12 +359,15 @@ diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/w
 +        self.model.load_weights(weights)
 +
      def shutdown(self) -> None:
-@@ -496 +503,22 @@ class IPCWeightTransferEngine(
+@@ -496 +503,25 @@ class IPCWeightTransferEngine(
              response.raise_for_status()
 +
 +
 +class SparseIPCWeightTransferEngine(IPCWeightTransferEngine):
-+    start_weight_update = SparseNCCLWeightTransferEngine.finish_weight_update
++    def start_weight_update(self):
++        config = self.parallel_config
++        if config.world_size_across_dp != config.tensor_parallel_size:
++            raise NotImplementedError("Sparse IPC supports tensor parallelism only")
 +    finish_weight_update = SparseNCCLWeightTransferEngine.finish_weight_update
 +
 +    def _load_weights(self, weights: list[tuple[str, torch.Tensor]]) -> None:
