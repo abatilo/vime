@@ -68,3 +68,93 @@ The immutable container image still represents commit 017629a8. A new image must
 The integrated sparse update and full IPC control must be repeated with the final immutable image. The prior live proof remains valid only for commit 017629a8.
 
 Large-model benchmarking is deferred. The current acceptance target is a decisive small-model proof with exact tensor values, stable parameter pointers, generation change, and sparse-versus-full timing evidence.
+
+## Critic Review After Commit
+
+### Review Process
+
+1. Eight fresh, read-only critic agents reviewed exact commit 5bcb1586 and the cumulative pr-360...5bcb1586 product diff.
+2. The reviewers specialized in CUDA IPC ownership, distributed control flow, pinned vLLM internals, VIME compatibility, line minimization, evidence validity, adversarial corruption, and architecture simplicity.
+3. Every reviewer was asked to return GO or NO-GO, cite exact source locations, and identify concrete deletions that preserve the narrow proof behavior.
+4. The reviewers were prohibited from editing files.
+5. The reviewers initially performed deep history and source passes. After the long review window, they were asked to conclude from collected evidence rather than continue broad exploration.
+6. Seven reviewers returned GO for source correctness in the declared single-GPU Qwen3.5-0.8B proof envelope.
+7. One reviewer returned NO-GO for final evidence claims because the retained Kubernetes image identifies commit 017629a8 rather than commit 5bcb1586.
+8. No reviewer found a blocking source defect in commit 5bcb1586.
+
+### Source Findings
+
+1. All reviewers who audited ownership agreed that `_IPC_UPDATE_OWNERS` now roots each packed CUDA allocation before collectives, serialization, Ray submission, or later hybrid work can fail.
+2. All reviewers who audited release agreed that owner removal occurs only after `ray.get` acknowledgement and the optional slot barrier.
+3. An exception before acknowledgement bypasses owner removal and retains ambiguous CUDA storage until process exit.
+4. The vLLM HTTP and collective-RPC path waits for worker completion, and the weight-transfer base synchronizes the accelerator before acknowledgement.
+5. The IPC consumer clones each raw byte slice before applying its dtype view. This preserves alignment for the exercised int32, BF16, int32, BF16 payload whose second int32 slice begins at byte offset six.
+6. The sparse receiver validates paired names, parameter lookup, index bounds, and strict index order before applying prepared patches.
+7. `index_copy_` mutates existing parameter storage, so the verified parameter pointers remain stable.
+8. Absolute replacement values make repeated application idempotent, but the proof deliberately does not support same-receiver retry after an ambiguous failure.
+9. A malformed later patch could fail after an earlier patch mutates the model. This is accepted only because the trusted proof sender fails closed and leaves generation paused.
+10. The exact model, topology, conversion, quantization, MTP, prefill, fault-tolerance, external-engine, and custom-config fences remain correctness-bearing.
+11. The complete nested patch applies to vLLM v0.25.1 commit 752a3a504485790a2e8491cacbb35c137339ad34.
+
+### Accepted Reductions
+
+1. Remove the `owner is not None` condition in `_drain_ipc_updates`.
+2. Calling `_IPC_UPDATE_OWNERS.pop(id(None), None)` is a safe no-op for distributed-only pending entries.
+3. No live registered tensor can share the identity of the live `None` singleton.
+4. Replace predecessor-name tuples and `_delta_sizes` mutable state with fixed fused-parameter element offsets.
+5. The updater constructor already fences the exact Qwen3.5-0.8B geometry, so the offsets are invariant in the accepted route.
+6. The accepted offsets are q 0, k 2097152, v 2621440, gate 0, up 3670016, qkv 0, z 6291456, b 0, and a 16384.
+7. These offsets match the pinned vLLM Qwen3.5 loader order for qkv_proj, gate_up_proj, in_proj_qkvz, and in_proj_ba.
+8. Removing `_delta_sizes` deletes one mutable state field and removes dependence on predecessor source iteration order.
+9. Fold the exact linear-attention shape mismatch into one condition and remove the successful-match `break`.
+10. The four source patterns are distinct, and the exact model fence prevents another source pattern from changing the result.
+
+### Rejected Reductions
+
+1. Do not make `_delta_snapshot.update(snapshots)` unconditional.
+2. Existing full-mode tests construct `UpdateWeightFromTensor` with `object.__new__` and intentionally omit `_delta_snapshot`.
+3. The empty-snapshot guard preserves that historical compatibility without adding synthetic delta state to full mode.
+4. Do not delete the actor role override fence.
+5. Role-specific overrides apply after the rollout receiver backend is selected from base arguments. Removing the fence can pair a full-IPC receiver with a sparse sender or the reverse.
+6. This exact issue was accepted as correctness-bearing in the post-34736385 critic review.
+7. Do not revert `data.pop("custom_config_path", None)`.
+8. Final validation runs after custom YAML overlay. Without this deletion from the overlay dictionary, YAML can set its own `custom_config_path` to null and hide the sentinel that must reject delta mode.
+9. The malicious custom-YAML case was reproduced before commit e492ddcb.
+10. Do not delete PR 360's non-colocated disk-delta branch in this proof branch.
+11. That branch belongs to the comparison base. Deleting it would increase the cumulative diff from pr-360 and erase reference implementation context outside this narrow route.
+12. Do not remove the global owner registry, one-request delta inflight limit, clone-before-view receiver path, metadata validation, snapshot publication boundary, or runtime topology fences.
+
+### Evidence Findings
+
+1. The retained live sparse and full-control Pods run image digest sha256:e3234b2b27fbf0e1038fdb36e1ae96f0c55c7175724f870fb382d461155803ed.
+2. That image attests commit 017629a8, not commit 5bcb1586.
+3. A new immutable final image and live rerun are mandatory before final acceptance.
+4. The integrated harness exercises the real `UpdateWeightFromTensor.update_weights` sender and the real vLLM receiver, but it replaces the Megatron-to-HF iterator with an exact checkpoint iterator.
+5. The harness therefore proves the sidecar-to-vLLM transfer path. It does not prove a live Megatron training actor conversion.
+6. The harness checks all 320 source tensor names and 1504791232 logical value bytes.
+7. It verifies exact complete raw buffers and stable pointers for the two deliberately changed receiver tensors, not every receiver tensor.
+8. Generation succeeds after every pass, but the observed text remains Paris. This proves serving continuity, not a behaviorally changed completion.
+9. The timing comparison is sparse CUDA IPC application against ordinary full CUDA IPC application.
+10. It is not a comparison against disk checkpoint reload or process restart.
+11. The previous measurements remain valid within that envelope: 12 packed sparse bytes, 1504791232 full logical value bytes, and 5.752 ms versus 108.990 ms receiver calls in single observations.
+12. The previous sparse end-to-end pass remained slower because the CPU scan consumed 4320.596 ms.
+
+### Additional Verification During Review
+
+1. `docker buildx ls` showed `k3-k8s` running with BuildKit v0.31.2 for linux/arm64.
+2. The retained sparse, full-control, and evidence-verifier Pods still exist on node s3prn9j4.
+3. The branch remained clean at exact commit 5bcb1586 during all reviews.
+4. The cumulative product diff contains 201 additions and 16 deletions across six files.
+5. The 25 focused updater, argument, and backend-selection tests passed.
+6. The complete three related test files collected 76 tests and reported 75 passes and one failure.
+7. The remaining failure is the unchanged Python 3.10 `HTTPError.add_note` incompatibility in the disk-reload error path.
+8. Prior reviewers reproduced that failure at the pr-360 base, so it is not caused by this branch.
+
+### Required Next Step
+
+1. Apply only the accepted source reductions.
+2. Run static checks, focused tests, the ownership smoke, and explicit offset checks.
+3. Commit the reduction with a verbose Git note.
+4. Spawn another fresh critic family after that commit.
+5. Build an immutable image from the reviewed final commit only after the new critic gate passes.
+6. Repeat the sparse and full IPC proof with that exact image.
