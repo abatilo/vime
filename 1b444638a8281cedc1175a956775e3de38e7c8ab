@@ -177,3 +177,73 @@ Will the receiver-only speedup remain near the predecessor result after immediat
 The proof still uses a checkpoint-backed iterator rather than a live Megatron actor. A full live actor run remains beyond the minimal harness.
 
 The sender still performs an O(N) CPU comparison to discover changed values. That comparison can dominate end-to-end time even when sparse transfer and receiver mutation are fast.
+
+## Post-Commit Critic Family for 1b444638
+
+The main agent spawned eight fresh, independent, read-only critics after commit 1b444638a8281cedc1175a956775e3de38e7c8ab. Every critic was instructed to read Git history with notes, inspect the exact immutable commit against pr-360, avoid source and external mutations, prefer reductions in cumulative changed lines, and return GO or BLOCK with exact source evidence. The agents were asked to stop broad exploration after a long review window and return source-certain conclusions. No critic changed a file, Git reference, image, registry object, or Kubernetes object.
+
+### Feynman the 3rd — 019fcb84-a6b1-7f70-87c3-fce48491e38c — BLOCK on minimality
+
+Feynman's initial terse verdict proposed deleting four lines related to _IPC_UPDATE_OWNERS, reducing the cumulative diff from 190/16 to 186/16. The verdict contained no lifetime trace. The main agent challenged Feynman to account for failures after CUDA IPC metadata creation but before _send_to_colocated_engine returns ownership into pending.
+
+Decision: REJECT. Git blame and notes prove these lines are correctness-bearing. _build_packed_ipc_update_info creates packed CUDA storage and exports its IPC metadata. _IPC_UPDATE_OWNERS registers weight_ref immediately afterward, before world-size checks, gather, serialization, and Ray submission. The local pending list does not receive the owner until _send_to_colocated_engine returns. If gather, serialization, or Ray submission fails after metadata escapes but before return, deleting the global root can free or reuse the exported allocation. On successful drain, the registry releases storage only after every Ray acknowledgement and the optional slot barrier. On ambiguous failure, the process intentionally leaks the owner until fail-stop process exit.
+
+The complete notes on 5bcb1586 record that four earlier critics independently found the pre-return lifetime hole. The quarantine smoke reproduced ambiguous submission and acknowledgement failures. The complete notes on baf44dd9 and 13a528db explicitly reject removing the global owner registry. The proposed four-line reduction is therefore unsafe.
+
+### Fermat the 3rd — 019fcb84-a828-7223-b77e-35a9190aa95e — BLOCK
+
+Fermat confirmed the new padded-vocabulary timing and non-None quantization-config check. _set_default_megatron_args computes padded_vocab_size before VIME validation. vLLM arguments merge before the delta predicate evaluates.
+
+Fermat found one remaining route gap. The delta predicate binds parsed args.vocab_size and args.padded_vocab_size to 248320, but _hf_validate_args does not compare the Hugging Face checkpoint's vocab_size. A user can supply canonical CLI geometry with another checkpoint configuration. The Megatron sender then uses the CLI padded vocabulary while vLLM constructs from the checkpoint configuration.
+
+Fermat proposed one delta-only vocab_size entry in the existing Hugging Face comparison table. The cumulative diff would increase from 190/16 to 191/16 and add one seventh product file.
+
+Decision: ACCEPT. This is a source-certain boundary mismatch and the one-line field-table comparison is the smallest correction.
+
+The main agent queried the exact mounted Qwen3.5-0.8B configuration in Pod vime-sparse-e2e-13a528db-a with explicit context inference-dev-eu-n-04a. AutoConfig returned Qwen3_5Config with Qwen3_5TextConfig. The top-level vocab_size is None, and text_config.vocab_size is exactly 248320. This confirms that _hf_validate_args sees the canonical expected field after its existing text_config selection.
+
+### Ohm the 3rd — 019fcb84-a9e1-72a2-9a62-958554e9735f — BLOCK
+
+Ohm objected that immediate receiver application can mutate earlier valid pairs before a malformed later pair fails. Ohm proposed restoring the staging list at three cumulative additions.
+
+Decision: REJECT for the authorized trusted-producer POC. The parent critic family explicitly accepted this tradeoff. Five independent critics requested immediate application. The current staging was not transactional because a later _apply_patch could fail after earlier prepared patches were already applied. The supported producer generates matching, ordered, in-bounds pairs. Any unexpected failure is fail stop, does not publish snapshots or versions, and leaves generation paused. Restoring staging would increase the implementation without improving supported valid-input behavior.
+
+### Plato the 3rd — 019fcb84-ab53-7d20-b4a4-b7247acc686f — GO
+
+Plato audited packed_ipc_consumer. Plato confirmed that raw.clone gives every consumed tensor independent storage before dtype reinterpretation. Byte counts match flattened uint8 storage. .view(shape) handles scalar, empty, and zero-sized tensors. Plato found no source-certain correctness or minimality blocker.
+
+Decision: ACCEPT GO. No source change follows.
+
+### Descartes the 3rd — 019fcb84-adff-7bf1-a85d-69550a0856c0 — GO
+
+Descartes reconstructed the sender-to-receiver protocol. Delta is fenced to the canonical colocated one-GPU route. The sender emits ordered index/value pairs and packed namespace offsets. Metadata carries names, dtypes, shapes, byte sizes, and IPC handles. The receiver clones each segment before applying typed views. The sender waits for receiver acknowledgements and a slot barrier before releasing owners. Session barriers bracket start, transfer, finish, version publication, and generation resume. Exceptions stop before snapshot, version, or resume publication.
+
+Decision: ACCEPT GO. No source change follows.
+
+### Chandrasekhar the 3rd — 019fcb84-b761-7002-8aa2-a79a3f62b0c1 — BLOCK on independent verification only
+
+Chandrasekhar found no source defect but withheld build approval because the stop request interrupted an independent patch, lint, and hash derivation. The requested correction was zero source lines and completion of the read-only gate.
+
+Decision: SATISFIED by main-agent evidence. Before commit, the main agent created fresh pinned source /tmp/vllm-final-source-review.gRIWiF, applied all three exact nested hunks, compiled them, ran Ruff, ran exact receiver and scalar consumer smokes, and computed the generated hashes. The immutable image build will repeat these hash assertions inside BuildKit.
+
+### Peirce the 3rd — 019fcb84-b2b9-70c2-ac1b-ff8a9f6642f1 — GO
+
+Peirce audited non-delta behavior. Delta validation and sparse_ipc selection remain delta-only. Full IPC and non-colocated NCCL routing remain unchanged. .view(shape) restores scalar support for ordinary IPC. mode=wait changes shared pause timing but not source-certain functionality.
+
+Decision: ACCEPT GO. No source change follows.
+
+### Kant the 3rd — 019fcb84-b9db-7520-af40-b81ec607c58f — GO
+
+Kant inspected the complete 190/16 diff and found no source-certain blocker. Kant recorded the supported POC limits: canonical single-GPU Qwen3.5 route, O(N) CPU delta discovery, trusted immediate receiver input, and fail-stop recovery. Kant required the exact next runtime gate: immutable ARM64 image, direct sparse proof, full IPC control, and fused packed-shard proof.
+
+Decision: ACCEPT GO and runtime gate.
+
+### Main-Agent Reconciliation
+
+One source correction is accepted: compare Hugging Face checkpoint vocab_size with args.vocab_size only when update_weight_mode is delta. The smallest implementation is one entry in the existing _hf_validate_args comparison table. This increases the cumulative diff to 191 insertions and 16 deletions.
+
+The proposal to restore receiver staging is rejected because it adds three lines for malformed input outside the supported trusted route and does not make application transactional.
+
+The proposal to delete _IPC_UPDATE_OWNERS is rejected because it can release exported CUDA storage before ownership reaches pending when a pre-return operation fails. The owner registry, Ray acknowledgement, optional slot barrier, and failure leak remain correctness roots.
+
+No source edit, image build, registry push, or Kubernetes mutation occurred before this complete reconciliation was attached to commit 1b444638.
