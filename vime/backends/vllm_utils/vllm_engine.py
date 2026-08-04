@@ -442,7 +442,7 @@ class VLLMEngine(RayActor):
             return
         response = requests.post(
             f"http://{self.server_host}:{self.server_port}/pause",
-            params={"mode": "keep", "clear_cache": "false"},
+            params={"mode": "wait", "clear_cache": "false"},
             json={},
         )
         response.raise_for_status()

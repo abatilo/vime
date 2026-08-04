@@ -49,6 +49,13 @@ _QWEN35_PACKED_SHARDS = {
     ".linear_attn.in_proj_a.": (".linear_attn.in_proj_ba.", (".linear_attn.in_proj_b.",)),
 }
 
+_QWEN35_LINEAR_SHAPES = {
+    ".linear_attn.in_proj_qkv.": (6144, 1024),
+    ".linear_attn.in_proj_z.": (2048, 1024),
+    ".linear_attn.in_proj_b.": (16, 1024),
+    ".linear_attn.in_proj_a.": (16, 1024),
+}
+
 
 def _build_packed_ipc_update_info(
     named_tensors: Iterable[tuple[str, torch.Tensor]],
@@ -204,7 +211,12 @@ class UpdateWeightFromTensor:
             colocate_engine_nums += 1
 
         self.use_distribute = len(rollout_engines) > colocate_engine_nums
-        if getattr(self.args, "update_weight_mode", "full") == "delta" and (getattr(self.args, "rollout_external", False) or self.use_distribute or list(engine_gpu_counts) != [1]):
+        if getattr(self.args, "update_weight_mode", "full") == "delta" and (
+            getattr(self.args, "rollout_external", False)
+            or self.use_distribute
+            or len(rollout_engines) != 1
+            or list(engine_gpu_counts) != [1]
+        ):
             raise NotImplementedError("Sparse IPC delta updates require every rollout engine to be colocated")
 
         if self.use_distribute:
@@ -309,8 +321,7 @@ class UpdateWeightFromTensor:
         dist.barrier(group=get_gloo_group())
         if snapshots:
             self._delta_snapshot.update(snapshots)
-        if delta:
-            self.weight_version = next_weight_version
+        self.weight_version = next_weight_version
 
         if (
             not self.use_distribute
@@ -362,16 +373,21 @@ class UpdateWeightFromTensor:
         updates = []
         snapshots = {}
         for name, tensor in hf_named_tensors:
+            for source, shape in _QWEN35_LINEAR_SHAPES.items():
+                if source in name:
+                    if tuple(tensor.shape) != shape:
+                        raise NotImplementedError("Sparse IPC delta updates require Qwen3.5-0.8B tensor shapes")
+                    break
             flat = tensor.detach().flatten()
-            if flat.element_size() not in (2, 4):
-                raise NotImplementedError("Sparse IPC delta updates require two- or four-byte weights")
+            if flat.dtype not in (torch.bfloat16, torch.float32):
+                raise NotImplementedError("Sparse IPC delta updates require BF16 or FP32 weights")
             snapshot = flat.cpu()
             previous = self._delta_snapshot.get(name)
             if previous is None:
                 indices = torch.arange(flat.numel(), dtype=torch.int32, device=flat.device)
                 values = flat
             else:
-                bit_dtype = torch.int16 if flat.element_size() == 2 else torch.int32
+                bit_dtype = torch.int16 if flat.dtype == torch.bfloat16 else torch.int32
                 changed = snapshot.view(bit_dtype).ne(previous.view(bit_dtype))
                 indices = changed.nonzero().flatten().to(device=flat.device, dtype=torch.int32)
                 if not indices.numel():
