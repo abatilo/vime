@@ -637,3 +637,48 @@ The final claim boundaries are:
 - Partial failure requires caller-enforced Pod replacement.
 - Integrated K2.6 training-side dirty-tensor discovery remains future work.
 - The proof Pod preempted an interruptible HPC verification Pod. Future proof Pods require `preemptionPolicy: Never`.
+
+## Final Closure Checks
+
+After the final six-agent reconciliation, I reran the focused local suite:
+
+```text
+PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate
+```
+
+The result was 25 passed with two existing environment warnings in 1.09 seconds.
+
+Ruff passed on `update_weight_from_tensor.py`.
+
+`py_compile` passed on `update_weight_from_tensor.py`.
+
+`git diff --check` passed.
+
+The worktree remained clean on branch `abatilo/sparse-ipc-sidecar-poc`.
+
+HEAD remained `b219457b9d684b436d063b325244e049f5ffaab6`.
+
+The Git tree remained `e332f6d6a8c3aba86345045f1987b8b69d628f6a`.
+
+The branch contains 34 commits after `pr-360`. Every one has a Git note under `refs/notes/commits`.
+
+The three local evidence artifacts retained their expected SHA-256 values:
+
+- Corrected final smoke: `48c3486c498093f20cb41a413a88d4c96b30caa27386b56960de9865c8257ac0`.
+- Paired benchmark: `8ef663a905cb80ed6a939537ba9b2d803c3c413f6d3f8f3fa38830fcd00c04bb`.
+- Fail-stop characterization: `0558c6a69ef14ad36f461aa45536a567b99f15195ecb1b9f4f199f1c08fee2c3`.
+
+Final artifact assertions passed for exact revision, topology error, zero dense calls, 184.7093557744044x ratio of medians, five sparse-faster pairs, and zero output-logprob delta.
+
+No proof Pod remained.
+
+Retained ConfigMaps remained:
+
+- `vime-k26-guard-b219457b`, UID `3a464b93-af61-4161-af4a-2f0fc566b84a`.
+- `vime-k26-proof-ec7f8dca`, UID `cce36ab0-9e87-4ca8-b798-325df198e274`.
+
+The default namespace still contained only Secrets `cw598e-pull` and `infr-object-storage`.
+
+The preempted hourly HPC workflow remained `Failed`. That incident is not resolved or hidden. Its enabled hourly CronWorkflow is the only automatic retry mechanism observed.
+
+No branch or Git note was pushed.
