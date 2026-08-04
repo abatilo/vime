@@ -179,3 +179,40 @@ Commit 34736385 kept delta version state committed until transfer completion. Ei
 14. Will generation remain correct after cold, unchanged, and changed updates?
 15. How much faster is warm sparse delta than an ordinary full IPC update under identical lifecycle boundaries?
 16. Can the 241-line standalone proof be deleted without losing unique evidence?
+
+## Critic Review After Commit
+
+### Review Family
+1. Kuhn the 2nd reviewed sparse detection, snapshots, dtypes, geometry, and packed offsets.
+2. Schrodinger the 2nd reviewed arguments, role overrides, topology, pause behavior, and full-mode compatibility.
+3. Arendt the 2nd reviewed the nested vLLM patch and cumulative minimality.
+4. Feynman the 2nd reviewed cold-sync and warm-delta CUDA memory lifetime.
+5. Lagrange the 2nd performed a cumulative line-reduction audit.
+6. Ramanujan the 2nd reviewed failure lifecycle, receiver replacement, versions, and snapshot state.
+7. Nietzsche the 2nd reviewed exact Qwen3.5 source-to-target mapping and first-sync completeness.
+8. Turing the 2nd performed the final derivative-image build gate.
+
+### Accepted Findings
+1. Custom YAML can set custom_config_path to null while enabling delta. Final validation then loses evidence that a custom file was applied.
+2. The custom YAML loader must preserve its own path sentinel so the final delta validator rejects every custom configuration.
+3. Fault-tolerance recovery can replace the receiver while the updater retains snapshots from the previous receiver.
+4. The exact fail-stop proof must reject use_fault_tolerance rather than attempting receiver snapshot reconciliation.
+5. The local weight_refs variable retains a drained packed CUDA allocation until the next _send_hf_params call allocates its replacement.
+6. Appending the _send_hf_params return directly to pending removes that extra lifetime.
+7. The direct HF iterator retains hf_named_tensors across its yield and should delete it with megatron_full_params before the next bucket allocation.
+8. The updater should delete its current hf_named_tensors reference after the send has drained or safely retained its own packed copy.
+9. The nested vLLM patch can use narrower nonblank anchors while producing byte-identical generated files.
+10. The factory registration and the other appended vLLM hunks should be mechanically minimized and revalidated against exact vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34.
+11. The derivative build must use the immutable base digest, a complete archive of the final commit, only the three selected vLLM hunks, and exact generated hashes.
+12. The integrated proof must assert all 320 names, 1,504,791,232 logical value bytes, cold sparse, unchanged sparse, warm changed sparse, stable allocations, generation, and peak memory.
+13. The standalone 241-line proof must be deleted after the integrated proof reproduces its unique evidence.
+
+### Rejected or Deferred Findings
+1. Deleting the standalone proof before replacement evidence was rejected. Several critics correctly identified it as the only currently completed cross-container transport evidence.
+2. Git history and notes alone do not replace a runnable proof before the integrated path succeeds.
+3. Collapsing readable generated receiver control flow onto long one-line expressions was rejected. It weakens clarity and conflicts with formatter behavior.
+4. General receiver recovery was rejected. The exact route remains fail-stop.
+5. Clearing snapshots on every connection was rejected because it would turn ordinary reconnect calls into expensive cold transfers and broaden lifecycle semantics.
+6. Hardcoding first-sync completeness in runtime code remains rejected. The integrated harness will assert checkpoint completeness.
+7. Removing topology fences, clone-before-view, strict metadata zip, receiver preflight, one-inflight delta sequencing, or version ordering was rejected.
+8. Build approval is not proof acceptance, deployment approval, or merge approval.
