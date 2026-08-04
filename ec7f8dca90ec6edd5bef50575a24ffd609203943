@@ -158,3 +158,69 @@ What are the repeated scan, pack, transfer, apply, rank synchronization, interru
 How much faster is sparse interruption and total update than a warm full reload of the 595 GB checkpoint?
 
 Packed INT4 expert updates, visual tensors, live Megatron training, and realistic RL dirty-tensor density remain outside this first selected-tensor K2.6-scale proof.
+
+## Post-Commit Critic Family
+
+Eight fresh read-only critics reviewed exact commit ec7f8dca90ec6edd5bef50575a24ffd609203943 after the commit and before image construction. Every critic read Git history with notes. Every critic was told to prefer fewer cumulative changed lines, distinguish style from correctness, and return GO or BLOCK. No critic edited a source file, built an image, pushed a registry object, or changed a Kubernetes object.
+
+### Sartre the 4th — 019fcd0b-fe73-7551-9648-b6628aacc3ce — GO
+
+Sartre traced Python method binding and the vLLM collective worker lifecycle. The inherited sparse NCCL finish method is an ordinary no-op instance method, so it binds correctly to a SparseIPCWeightTransferEngine instance. Every TP worker executes the public start call, and each worker still sets its own active-session flag only after the no-op returns. Sartre found no dense reload call in the sparse path. Sartre noted that removing the world-size guard also permits pipeline parallelism. The K2.6 proof therefore remains PP=1 and makes no pipeline-parallel claim.
+
+Sartre found no safe deletion. Both sparse IPC lifecycle aliases are required because either inherited IPC lifecycle method would invoke layerwise reload machinery.
+
+### Anscombe the 4th — 019fcd0c-0826-7d20-99d5-47e70450ac0a — GO
+
+Anscombe traced multi-rank CUDA IPC from distributed producer ranks through all_gather_object, positional handle merging, rank-zero HTTP submission, collective receiver dispatch, physical-GPU UUID selection, and receiver-local device-index replacement. The protocol is correct when every rank emits identical names, shapes, dtypes, and chunk boundaries. Values can differ by rank because every receiver selects its UUID-specific allocation.
+
+Anscombe required the runtime proof to verify four unique producer UUIDs, exact equality with four worker UUIDs, identical metadata schedules, and rank-specific selected-handle identities. Duplicate UUIDs or partial-rank failures must be fail-stop.
+
+### Rawls the 4th — 019fcd0b-fb17-7eb2-817d-68f8ab8854cf — BLOCK on failure handling
+
+Rawls found that a TP collective failure can leave successful ranks mutated and active while a failed rank clears only its local active flag. Rawls also found that the multiprocessing executor stops reading result queues after its first failure while worker processes remain alive. A same-process retry can therefore observe stale replies. These are real distributed failure semantics, not a successful-path defect.
+
+Rawls explicitly advised against rollback or transaction machinery for this proof. Rawls required a fail-stop contract: after any lifecycle error or timeout, do not call finish, retry, or resume. Replace the Pod from checkpoint A. Rawls also required one sacrificial missing-UUID failure, proof that the service remains paused, and Pod replacement before the accepted successful run. A successful update must verify all four target buffers and inactive sessions before resume.
+
+Decision: accept the BLOCK as a mandatory runtime gate. Do not add rollback code. The image is required to execute the negative gate. The first K2.6 Pod will inject a missing UUID, remain paused after the expected error, emit evidence, and be deleted. A fresh Pod will then load checkpoint A and run the benchmark. Any unexpected failure in the benchmark Pod is terminal and causes replacement.
+
+### Franklin the 4th — 019fcd0c-0234-7f23-8093-af9bc2768522 — GO
+
+Franklin found two optional physical-line reductions. One chained assignment could place both lifecycle aliases on one line. An unrelated guard before an empty dict.update could also be removed. Franklin found neither change necessary for correctness.
+
+Decision: reject both optional edits. The chained assignment exceeds normal line length and braids two protocol hooks into one statement. Feynman independently found that it reduces clarity. The snapshot guard belongs to previously reviewed state-publication code and explicitly distinguishes an unchanged chunk. Removing it does not simplify the TP=4 mechanism. No source edit follows.
+
+### Jason the 4th — 019fcd0c-0e30-7e53-b60e-318f8de9538e — GO
+
+Jason independently reconstructed the complete nested patch against pinned vLLM 752a3a504485790a2e8491cacbb35c137339ad34. Patch application, Python compilation, Ruff, factory wiring, and lifecycle checks passed. Jason reproduced generated ipc_engine.py SHA-256 322e9f22c1535774fea70e5ab779cc6dd453572ff13f74df8be18ca7df7575f4 and nested-patch SHA-256 6fd5714e057f5f18bb35430db54c1e90f1105e1966637e781e92458706e74880. Jason required a dynamic import smoke inside the derivative image.
+
+### Hilbert the 4th — 019fcd0c-1356-7c31-85b8-bb8af1203fc4 — GO
+
+Hilbert confirmed backend isolation. Only SparseIPCWeightTransferEngine changes. Full IPC keeps layerwise start and finish methods. Sparse NCCL keeps its original TP=1 guard. Worker active-session state remains intact. Hilbert found no safe deletion and required TP=4, PP=1 runtime lifecycle evidence.
+
+### Feynman the 4th — 019fcd0c-4089-7321-b26d-7aeb2e57ebbc — GO
+
+Feynman verified that the two selected K2.6 checkpoint tensors are replicated BF16 RMSNorm parameters of shape [7168] on each TP rank. The sparse receiver accesses only these exact live parameters, so it bypasses packed INT4 MoE storage safely. Feynman confirmed that normal VIME argument and model fences still reject integrated Kimi and TP=4. The test must therefore use the direct pinned vLLM sidecar sender and must not claim general VIME K2.6 actor support.
+
+Feynman required exact names, dtypes, shapes, pointers, UUIDs, A-to-B bytes, no dense loader calls, deterministic inference equivalence, PP=1, EP disabled, and EPLB disabled. Feynman suggested unpacked IPC because the payload is small. The proof retains packed IPC because the implemented VIME producer uses packed allocations, the prior end-to-end route used packed allocations, and selected-handle tracing can attest one rank-specific packed allocation. The payload remains below 1 MiB.
+
+### Copernicus the 4th — 019fcd0f-c6d7-7723-b6ea-ca31aa41fba3 — GO
+
+Copernicus audited measurement integrity. Timing only SparseIPCWeightTransferEngine._load_weights misses IPC reconstruction, receiver clones, and the final base-engine synchronization. Full reload also needs an explicit device synchronization after reload_weights returns. Safetensors iterator timing is iterator wait, not exact physical disk-read time. HTTP endpoint time includes collective dispatch and the slowest rank.
+
+Copernicus required per-rank timing around the complete WeightTransferEngine.update_weights call, separate apply-and-sync timing, endpoint wall time, explicit full-reload pre/post synchronization, iterator counts and bytes, identical pause and cache settings, explicit checkpoint paths, and continuous service probes. The external worker extension and sidecar harness implement these measurements. No product source change is required.
+
+## Main-Agent Reconciliation
+
+The successful TP=4 sparse IPC lifecycle needs no additional product source. Seven critics returned GO. The one BLOCK identified a real partial-failure boundary and explicitly prescribed fail-stop replacement instead of transaction code. The negative missing-UUID Pod is therefore mandatory before the successful proof.
+
+The runtime proof is fixed to compressed-tensors INT4 Kimi K2.6, TP=4, PP=1, EP disabled, and EPLB disabled. It changes only two replicated BF16 layer-zero norm tensors. It does not change packed experts and does not claim general rank-local TP mapping, quantized expert synchronization, integrated Megatron training, pipeline parallelism, or retry safety.
+
+The successful proof will verify all four UUID routes and exact selected-handle identities. It will verify complete target-buffer hashes, pointers, PIDs, inactive lifecycle state, and zero dense loader calls while the engine remains paused. Only then will it resume inference.
+
+The full control will pass checkpoint B explicitly on every reload. It will enumerate all 64 shards, all 208550 yielded tensors, and 595148192736 logical tensor bytes on each rank. It will synchronize every worker after reload and report iterator wait, processing, synchronization, endpoint, pause, service-gap, and verified-service timings separately.
+
+No source edit follows this critic family. The cumulative diff remains 191 insertions and 16 deletions across seven files. The next permitted action is an immutable image build, followed by the required fail-stop Pod and replacement benchmark Pod.
+
+## Infrastructure Update During Review
+
+The Kimi K2.6 INT4 checkpoint download completed successfully on node s16pg1k4. The exact hostPath is /mnt/local/vime-delta-poc/models/Kimi-K2.6-INT4. The downloader reported 595205009913 filesystem bytes and 84 files, including all 64 safetensors shards. Downloader Pod UID 44ee7522-c89b-48ee-a17f-a55a9ce6787e exited with code zero. The short-lived Pod and credential Secret UID 54d8c965-edb2-415f-a730-190038891c96 were then deleted. The model hostPath remains intentionally available for the proof.
