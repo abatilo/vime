@@ -89,3 +89,50 @@ Will the immutable b66f3f7c image pass the sparse cold, unchanged, and changed p
 Will final image provenance bind the commit, Git tree, updater source hash, nested vLLM hashes, registry digest, and runtime image ID?
 
 The final proof still uses a checkpoint-backed iterator rather than a live Megatron training actor. Converter-level integration remains a later milestone if the user requires it.
+
+## Critic Review After Commit
+
+### Review Family
+
+1. Eight fresh, read-only critic agents reviewed exact commit b66f3f7c and cumulative `pr-360...b66f3f7c`.
+2. The family covered loop equivalence, pattern overlap, dynamic offsets, CUDA IPC ownership, VIME compatibility, pinned vLLM behavior, line minimization, and adversarial build readiness.
+3. Seven critics returned GO for the immutable-image build gate.
+4. One critic returned NO-GO only because it found one additional behavior-preserving line reduction.
+5. No critic found a functional defect, hidden overlap, stale offset, ownership regression, receiver regression, or compatibility regression.
+6. Every critic left the worktree clean and unchanged.
+
+### Confirmed Behavior
+
+1. The deleted `break` does not change behavior for the audited checkpoint.
+2. The loop tests immutable source `name`. Only `target` and `indices` mutate.
+3. The nine source patterns contain no pairwise substring overlap.
+4. The live checkpoint audit covers 488 tensor names, 143 mapped names, zero overlaps, and maximum one match per name.
+5. Dynamic source sizes and predecessor sums remain unchanged.
+6. Converter emission order remains q, k, v and gate, up.
+7. The audited q, k, and v starts remain 0, 4194304, and 4718592.
+8. CUDA IPC owner registration and acknowledgement-based release are untouched.
+9. Receiver clone-before-view, pair validation, in-place mutation, snapshot publication, and version publication are untouched.
+10. Full mode remains ordinary IPC and bypasses sparse conversion.
+
+### Accepted Final Reduction
+
+1. Replace the negative `if source not in name: continue` guard with a positive `if source in name:` block.
+2. This removes one cumulative added line.
+3. It preserves behavior for zero, one, or hypothetical multiple matches because the loop already processes every matching entry after b66f3f7c.
+4. The mapping body is short enough that one indentation level remains clear.
+5. No helper, abstraction, lookup, regex, or additional state is introduced.
+
+### Final Review Boundary
+
+1. The next critic gate will review correctness and concrete semantic simplification only.
+2. Style-only line compression, dense one-line expressions, and reduced debuggability are not accepted as further simplification.
+3. The user requested the smallest functional proof, not unbounded code golf.
+4. After the positive guard passes checks, commit, and correctness review, the immutable image build should proceed.
+
+### Required Next Step
+
+1. Apply only the positive-guard rewrite.
+2. Run lint, compilation, focused tests, ownership smoke, and exact checkpoint overlap audit.
+3. Commit with a complete Git note.
+4. Run a fresh, bounded correctness-focused critic family.
+5. Build the exact reviewed commit when that gate passes.
