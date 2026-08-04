@@ -224,3 +224,245 @@ No source edit follows this critic family. The cumulative diff remains 191 inser
 ## Infrastructure Update During Review
 
 The Kimi K2.6 INT4 checkpoint download completed successfully on node s16pg1k4. The exact hostPath is /mnt/local/vime-delta-poc/models/Kimi-K2.6-INT4. The downloader reported 595205009913 filesystem bytes and 84 files, including all 64 safetensors shards. Downloader Pod UID 44ee7522-c89b-48ee-a17f-a55a9ce6787e exited with code zero. The short-lived Pod and credential Secret UID 54d8c965-edb2-415f-a730-190038891c96 were then deleted. The model hostPath remains intentionally available for the proof.
+
+## Conversation
+
+The user asked to validate the sparse CUDA IPC sidecar delta-sync proof at Kimi K2.6 scale. The user explicitly authorized the inference-dev-eu-n-04a Kubernetes cluster, the k3-k8s remote BuildKit builder, the private cw598e registry in the default namespace, and node-local NVMe scratch space. The user wanted the smallest possible product change, selected live vLLM tensor updates without a full reload, before-and-after inference evidence, and paired timings against full checkpoint reloads. The user also required incremental commits, extremely verbose Git notes, and harsh simplification critics after every commit. This runtime continuation tests exact commit ec7f8dca90ec6edd5bef50575a24ffd609203943. No product source changed after that commit.
+
+The proof claim is intentionally narrow. It covers compressed-tensors INT4 Kimi K2.6 under vLLM 0.25.1 with tensor parallel size four, pipeline parallel size one, data parallel size one, expert parallelism disabled, and EPLB disabled. It replaces two replicated BF16 layer-zero norm tensors in place. It does not claim byte-exact whole-checkpoint identity, packed INT4 expert updates, production VIME actor integration, transactional rollback, retry safety, pipeline parallelism, expert parallelism, or arbitrary rank-local tensor mapping.
+
+## Actions
+
+1. Continued from the existing clean worktree /Users/abatilo/worktrees/vime-sparse-ipc-sidecar-poc-minimal on branch abatilo/sparse-ipc-sidecar-poc.
+2. Read recent Git history with notes before changing or running the proof.
+3. Preserved cumulative product scope at 191 insertions and 16 deletions across seven files relative to pr-360.
+4. Used immutable image cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-e2e@sha256:752f730adb212b354279161a2e6b89613dbb3933c0258c73bbe7a7ce256b966b.
+5. Verified the image resolves to ARM64 config digest sha256:fc0bed5b76f8bf61fd77d730ac72f95e70f8d621b67151fe57a198c94336630a.
+6. Retained checkpoint A at /mnt/local/vime-delta-poc/models/Kimi-K2.6-INT4 on node s16pg1k4.
+7. Checkpoint A contains 64 safetensors shards, 84 total files, and 595205009913 filesystem bytes.
+8. The checkpoint index reports 208550 tensors and 595148192736 logical tensor bytes.
+9. Created checkpoint B as a copy-on-write reflink clone at /mnt/local/vime-delta-poc/models/Kimi-K2.6-INT4-delta.
+10. Changed only language_model.model.layers.0.input_layernorm.weight and language_model.model.layers.0.post_attention_layernorm.weight in checkpoint B.
+11. Both selected tensors are contiguous BF16 tensors with shape [7168].
+12. Multiplied all 7168 values in each selected tensor by 0.5.
+13. input_layernorm A SHA-256 is 263fb84b74467d229e2ab7557f7d83ad1b7663a524067ea7f854cce268fa1b9b.
+14. input_layernorm B SHA-256 is 0a0352077fd3226873e2ca6635c7a6844dcb87c7a323b44428eb65865097da9b.
+15. post_attention_layernorm A SHA-256 is 6509c7a593bb39e3c0874e103977707cbe2811955cbe79add556e4071db410c5.
+16. post_attention_layernorm B SHA-256 is 992d9313fec27de761b582b0b9c1fba6754c059f5a87075eab62ecf43098e693.
+17. Built a disposable TP=4 proof harness outside the product tree.
+18. The final failure driver SHA-256 is 485bbd0790681935edab6ff39af01e289d2efc8626130c2f3779c614e5d75e5e.
+19. The final benchmark driver SHA-256 is a847caa87d80b30238e414b687ad16762d826a3fdccb95948150a3b65624f121.
+20. The final worker extension SHA-256 is e35d90f99d647facbcc1e49733cc19aa592cc4468709824fb62296bc2a4e85e6.
+21. The checkpoint preparation script SHA-256 is 1f668275b721db47d4a1143f3292b0a88e5c2017fef23179feae442200539a4d.
+22. Published these exact files in ConfigMap default/vime-k26-proof-ec7f8dca, UID cce36ab0-9e87-4ca8-b798-325df198e274.
+23. Verified every ConfigMap file byte-for-byte against its local disposable source with jq -j and SHA-256.
+24. Kept both proof Pods pinned to node s16pg1k4 and the immutable image digest.
+25. Kept the vLLM API bound to 127.0.0.1 without a Service or Ingress.
+26. Kept VLLM_ALLOW_INSECURE_SERIALIZATION=1 confined to the proof Pods.
+27. Kept the sidecar privileged without a GPU resource request so it could see all four physical GPU UUIDs.
+28. Kept vLLM responsible for the four nvidia.com/gpu allocations.
+29. Mounted one shared 32 GiB memory-backed /dev/shm volume into vLLM and the sidecar.
+30. Verified the four physical GPU UUIDs as 242d9bfc-8b63-c893-21c3-c4fb7b71562f, 5ecc8a6f-adcc-ac5b-0eb8-90a11f47104f, dd0c81c7-e1e0-05a3-4631-e7682e646e58, and 2bd1e839-1f28-d04d-8c3d-36079c2f2017.
+31. Ran a first sacrificial Pod named vime-k26-failstop-ec7f8dca-a only through model load while harness critics reviewed the failure path.
+32. Deleted Pod -a before API health and before any weight update when a critic found nondeterministic failure-rank selection and incomplete split-state evidence.
+33. Changed only the disposable harness, not product source.
+34. Selected worker rank three deterministically as the missing UUID because vLLM consumes worker reply queues in rank order.
+35. Added all-producer completion evidence after trainer_send_weights returned.
+36. Added a post-failure collective snapshot that asserts ranks zero through two hold checkpoint B and remain active.
+37. Added an assertion that rank three holds checkpoint A and becomes inactive.
+38. Added UID-qualified evidence filenames and all harness file hashes.
+39. Removed hard-coded finish_called and resume_called evidence fields.
+40. Added a three-hour Gloo timeout for the long TP=4 run.
+41. Aligned sparse and full total-update timing boundaries after snapshot and probe warmup.
+42. Added request-start timestamps, a guaranteed request started after pause acknowledgement, rejection of completions during the definite paused interval, zero probe-error assertions, and both boundary-signature checks.
+43. Added matched verified-service timestamps after post-resume inference validation.
+44. Compiled the final harness and ran Ruff. Both checks passed.
+45. Ran the deterministic fail-stop Pod vime-k26-failstop-ec7f8dca-b, UID 816e18c0-b157-4619-8cc0-8e2235c03645.
+46. Verified both containers used the immutable imageID and had zero restarts.
+47. vLLM loaded all 64 K2.6 shards in 228.46 seconds in the fail-stop Pod.
+48. vLLM reported 140.47 GiB model memory per tensor-parallel worker.
+49. vLLM completed 24-unit CuTeDSL warmup in approximately 102 seconds per rank.
+50. The failure driver removed only rank three GPU UUID 2bd1e839-1f28-d04d-8c3d-36079c2f2017.
+51. /update_weights returned the expected HTTP 500 with IPC handle not found for that exact GPU UUID.
+52. All four producer ranks returned from trainer_send_weights.
+53. A post-failure collective snapshot succeeded because rank three was the final response queue.
+54. Ranks zero, one, and two held both exact checkpoint B target hashes and remained active.
+55. Rank three held both exact checkpoint A target hashes and was inactive.
+56. GET /is_paused returned 200 and {"is_paused":true} after the failure.
+57. The sidecar did not call finish_weight_update or resume and exited zero after writing evidence.
+58. The fail-stop artifact is /mnt/local/vime-delta-poc/evidence/k26-ec7f8dca/vime-k26-failstop-ec7f8dca-b-816e18c0-b157-4619-8cc0-8e2235c03645-failstop.json.
+59. The fail-stop artifact is 7882 bytes with SHA-256 0558c6a69ef14ad36f461aa45536a567b99f15195ecb1b9f4f199f1c08fee2c3.
+60. Deleted the fail-stop Pod while the service was still paused.
+61. Started fresh benchmark Pod vime-k26-benchmark-ec7f8dca-a from checkpoint A.
+62. The benchmark Pod UID is f1713c2c-9b4c-473a-b16f-1373e87c3978.
+63. Both benchmark containers resolved to the immutable imageID and had zero restarts.
+64. The benchmark process loaded all 64 startup shards in 226.93 seconds.
+65. Startup engine profile, KV cache creation, and model warmup took 175.85 seconds after model loading.
+66. The benchmark ran one warm sparse B update, one reset to A, one cold full B reload, one reset to A, five counterbalanced sparse/full pairs, and a sparse reset to A after every measured mode.
+67. The complete run executed 18 accepted sparse updates and six full reloads after startup.
+68. Every sparse path used the public pause, start_weight_update, update_weights, finish_weight_update, verify, and resume lifecycle.
+69. Every sparse path verified all four producer UUIDs, all four receiver UUIDs, exact selected CUDA IPC handle identity, target hashes, pointer identity, PID identity, inactive lifecycle state, and zero dense model.load_weights calls before resume.
+70. Every full path passed checkpoint B explicitly to model_runner.reload_weights.
+71. Every full path verified 64 checkpoint files, 208550 yielded tensors, and 595148192736 logical tensor bytes on every rank.
+72. Every full path synchronized each CUDA device before returning.
+73. Every sparse and full path used pause mode wait and clear_cache=true.
+74. The continuous service probe recorded zero request errors across all 24 sparse/full operations.
+75. No successful request completed during any definite paused interval.
+76. Every update had a request that began after pause acknowledgement and completed only after resume.
+77. Baseline checkpoint A inference was stable across three repeated requests.
+78. Baseline A text was " Paris. Paris is located in the north-central part of the country, along the".
+79. Checkpoint B text was " Paris. Paris is known for its iconic landmarks such as the Eiffel Tower,".
+80. Sparse checkpoint B and full-reload checkpoint B produced identical token IDs and identical token log probabilities.
+81. The maximum sparse-versus-full checkpoint B log-probability delta was exactly 0.0.
+82. The selected checkpoint B tensors changed served inference relative to checkpoint A.
+83. The final snapshot restored checkpoint A on all four ranks.
+84. The benchmark sidecar exited zero and printed K26_PROOF.
+85. The benchmark artifact is /mnt/local/vime-delta-poc/evidence/k26-ec7f8dca/vime-k26-benchmark-ec7f8dca-a.json.
+86. The benchmark artifact is 1542954 bytes with SHA-256 8ef663a905cb80ed6a939537ba9b2d803c3c413f6d3f8f3fa38830fcd00c04bb.
+87. The five measured sparse total-update times were 2392.078623, 2350.008319, 2298.341696, 2361.040962, and 2413.077988 milliseconds.
+88. The five measured full total-update times were 431404.977651, 438978.388852, 434969.218358, 446343.066548, and 436106.355048 milliseconds.
+89. Every one of the five paired sparse updates was faster than its full control.
+90. Per-pair speedups were 180.3473x, 186.7987x, 189.2535x, 189.0450x, and 180.7262x.
+91. Median sparse total-update time was 2361.040962 milliseconds.
+92. Median full total-update time was 436106.355048 milliseconds.
+93. Median end-to-end speedup was 184.7093557744044x.
+94. Median sparse interruption was 2257.117055938579 milliseconds.
+95. Median full interruption was 436106.3548560487 milliseconds.
+96. Median observed service gap was 2321.69872 milliseconds for sparse and 438318.231109 milliseconds for full.
+97. Median sparse checkpoint-target scan time was 104.65229209512472 milliseconds.
+98. Median sparse tensor preparation was 0.37280202377587557 milliseconds.
+99. Median sparse CUDA IPC packing was 0.40294602513313293 milliseconds.
+100. Median sparse sender call was 7.10870698094368 milliseconds.
+101. Median sparse rank synchronization was 4.687223001383245 milliseconds.
+102. Median complete receiver update was 2.2790509974583983 milliseconds.
+103. Median receiver clone and transfer portion was 1.5802000416442752 milliseconds.
+104. Median sparse in-place apply and CUDA synchronization was 0.6682910025119781 milliseconds.
+105. Median sparse pause was 2122.6852550171316 milliseconds because pause waited for an in-flight 16-token request.
+106. Median sparse start_weight_update was 3.506704932078719 milliseconds.
+107. Median sparse finish_weight_update was 1.6223440179601312 milliseconds.
+108. Median sparse resume was 2.255242899991572 milliseconds.
+109. Median full collective reload RPC was 435976.863924996 milliseconds.
+110. Median full iterator wait was 9474.15058023762 milliseconds.
+111. Median full apply and processing time was 426423.6697955057 milliseconds.
+112. Median full explicit device synchronization was 0.11020898818969727 milliseconds.
+113. Median full pause was 24.958140100352466 milliseconds.
+114. Median full resume was 2.356523065827787 milliseconds.
+115. Cold full total-update time was 443783.87883 milliseconds.
+116. Cold full iterator wait was 10210.66837478429 milliseconds.
+117. Cold full apply and processing time was 433659.531996469 milliseconds.
+118. Warm sparse total-update time was 4061.511853 milliseconds.
+119. Warm sparse rank synchronization was 1747.0398179721087 milliseconds, which was much slower than the steady-state median.
+120. Interpreted full iterator wait only as time blocked inside next(iterator), not as physical disk-read duration.
+121. Retained the model and evidence host paths for reproducibility.
+122. No object-store credential Secret remains in the namespace.
+123. No Git remote, remote branch, pull request, or remote notes reference changed.
+
+## Errors & Mistakes
+
+The first sacrificial Pod used the original disposable failure harness. A critic found that deleting the lexicographically greatest UUID did not guarantee the failed worker was the final response queue. This could leave later successful replies unread. The same critic found that the evidence contained hard-coded finish and resume claims without a post-failure worker snapshot. The Pod had loaded K2.6 but had not reached API health. It was deleted before any weight mutation. The harness then selected rank three deterministically, collected producer completions, captured split rank state, and removed the hard-coded claims.
+
+The first ConfigMap hash check used jq -r. Because the source files already ended with a newline, jq added another output newline and produced misleading SHA-256 mismatches. The retry used jq -j. Every ConfigMap hash then matched its local source exactly.
+
+One kubectl JSONPath command earlier in checkpoint preparation used unsupported variable syntax and failed with unrecognized character in action: U+002C ','. A JSON plus jq query replaced it.
+
+One generic kubectl wait for PodReady timed out even though the benchmark Pod had become Running and Ready. A direct Pod status query showed both containers ready, zero restarts, and exact imageIDs. No container or application failure occurred.
+
+The first long-running status monitor attempted to parse an empty shell variable with jq fromjson and printed jq: error (at <unknown>): Expected JSON value (while parsing ''). The monitor was stopped and replaced with explicit state labels and awk counts. The proof process was unaffected.
+
+One local orchestration script used the invalid JavaScript property yield-time-ms and failed with SyntaxError: Invalid or unexpected token. No shell command or external mutation ran in that failed tool call. The next poll used yield_time_ms.
+
+Several critics returned a bare BLOCK after an interrupted review. They were challenged to provide source-certain evidence. One revised to GO and stated the earlier block reflected interruption. Another remained running without evidence and was closed. No unexplained block caused a source edit.
+
+One critic required cryptographic hashes for all 64 checkpoint shards before claiming byte-exact whole-model identity. This run does not make that claim. It claims exact selected-target identity, exact config and index hashes, exact shard counts and sizes, exact yielded tensor counts and logical bytes, and observed Kimi K2.6 architecture.
+
+The fail-stop sidecar printed Producer process has been terminated before all shared CUDA tensors released. This is expected because the proof deliberately terminates the producer after a partial failure and deletes the Pod instead of finishing or retrying.
+
+Full reloads logged DeepseekScalingRotaryEmbedding: Failed to load weights on each rank. These modules have no checkpoint weights. Every full reload completed, passed exact target hashes, tensor counts, logical bytes, inference checks, and device synchronization.
+
+The engine logged No available shared memory broadcast block found in 60 seconds during long startup compilation and full reloads. Worker processes remained CPU-active and every operation completed. The message described time-consuming compilation or weight processing and did not indicate a failed proof.
+
+No product compile, Ruff, image, registry, model staging, fail-stop assertion, accepted sparse update, full reload assertion, inference equivalence check, service probe, artifact parse, or benchmark summary failed.
+
+## Dead Ends
+
+Adding rollback or transactional recovery after a partial TP update was rejected. The POC uses fail-stop Pod replacement, which is smaller and matches the distributed failure boundary.
+
+Hashing all 595 GB of checkpoint shards was rejected for this selected-tensor proof. The report does not claim byte-exact whole-checkpoint identity.
+
+Committing the disposable 500-plus-line proof harness was rejected. It would dominate the minimal product diff. Exact harness hashes, ConfigMap identity, immutable image identity, Pod identity, and artifacts preserve reproducibility without product-line growth.
+
+Changing packed INT4 expert tensors was rejected. Runtime repacking needs separate parameter-mapping evidence. The selected replicated BF16 norm tensors provide a direct in-place proof.
+
+Using the ordinary VIME Kimi actor path was rejected because existing argument fences intentionally restrict the current integrated delta route. The proof directly exercises pinned vLLM's implemented sparse IPC receiver and distributed sender.
+
+Using unpacked CUDA IPC was rejected even though the payload is small. Packed IPC is the implemented VIME transport route and allows exact selected-handle tracing.
+
+Counting the full iterator wait as physical disk scan time was rejected. Model processing occurs between iterator next calls. The note reports iterator wait and apply processing separately and relies on end-to-end total time for the primary comparison.
+
+Keeping the failed process alive for retry was rejected. The successful run began from a fresh Pod and checkpoint A.
+
+## Hints for Future Agents
+
+Read this note and the earlier ec7f8dca note before changing the sparse IPC lifecycle or interpreting the benchmark.
+
+Use explicit --context inference-dev-eu-n-04a on every Kubernetes command.
+
+The immutable image is cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-e2e@sha256:752f730adb212b354279161a2e6b89613dbb3933c0258c73bbe7a7ce256b966b.
+
+The benchmark artifact is /mnt/local/vime-delta-poc/evidence/k26-ec7f8dca/vime-k26-benchmark-ec7f8dca-a.json on node s16pg1k4. Its SHA-256 is 8ef663a905cb80ed6a939537ba9b2d803c3c413f6d3f8f3fa38830fcd00c04bb.
+
+The fail-stop artifact is /mnt/local/vime-delta-poc/evidence/k26-ec7f8dca/vime-k26-failstop-ec7f8dca-b-816e18c0-b157-4619-8cc0-8e2235c03645-failstop.json. Its SHA-256 is 0558c6a69ef14ad36f461aa45536a567b99f15195ecb1b9f4f199f1c08fee2c3.
+
+The complete K2.6 checkpoint and copy-on-write delta checkpoint remain under /mnt/local/vime-delta-poc/models on s16pg1k4.
+
+The final disposable harness hashes are failure 485bbd0790681935edab6ff39af01e289d2efc8626130c2f3779c614e5d75e5e, driver a847caa87d80b30238e414b687ad16762d826a3fdccb95948150a3b65624f121, and extension e35d90f99d647facbcc1e49733cc19aa592cc4468709824fb62296bc2a4e85e6.
+
+Startup required approximately 227 seconds for shard loading plus 176 seconds for profiling and warmup. Budget about seven minutes before the API becomes healthy.
+
+A warm full reload took approximately 7.3 minutes. Six full controls dominate total benchmark time.
+
+The sparse median is dominated by waiting for one in-flight 16-token request during pause. The actual steady-state sender, IPC route, receiver clone, in-place apply, and synchronization consume milliseconds.
+
+The warm sparse route had a 1.747-second first-use rank synchronization cost. Do not use that warmup as the steady-state claim.
+
+Do not call full iterator wait physical disk read time. It measures only blocked next(iterator) calls.
+
+Any lifecycle error or timeout remains terminal. Do not call finish, retry, or resume. Delete the Pod and start from checkpoint A.
+
+Do not push the branch or refs/notes/commits unless the user explicitly requests it.
+
+## Codebase Discoveries
+
+The one-line SparseIPCWeightTransferEngine lifecycle fix at ec7f8dca is sufficient for TP=4 because sparse IPC routes handles by physical GPU UUID and does not need the sparse NCCL TP=1 process-group setup.
+
+The pinned distributed IPC sender correctly all-gathers one handle per producer GPU and only rank zero submits the HTTP update.
+
+The selected Kimi K2.6 norm parameters retain their data pointers across sparse replacement on all four tensor-parallel workers.
+
+SparseIPCWeightTransferEngine applies absolute replacement values at selected flat indices. It does not add numerical differences.
+
+At this scale, the steady-state complete receiver update was about 2.28 milliseconds and the in-place apply plus CUDA synchronization was about 0.67 milliseconds.
+
+The median full reload spent about 9.47 seconds blocked inside the checkpoint iterator and about 426.42 seconds in model application and processing.
+
+The full reload's quantized model processing is much more expensive than selected-tensor IPC transfer. This is the primary source of the 184.7x end-to-end speedup.
+
+Pause mode wait can dominate sparse service interruption when an in-flight generation is intentionally present. The proof forced such a request to establish a measurable service boundary.
+
+The exact sparse checkpoint B output changed from checkpoint A and matched full checkpoint B token-for-token and log-probability-for-log-probability.
+
+## Open Questions
+
+How does speedup change with realistic training dirty-tensor density instead of two selected tensors?
+
+How should packed INT4 expert checkpoint tensors map to runtime Marlin storage for direct sparse updates?
+
+What production sidecar protocol should replace localhost pickle while preserving CUDA IPC ownership and acknowledgements?
+
+Should production failure handling remain fail-stop, or should it add transaction IDs, rollback, and queue-drain semantics?
+
+How does the route behave under pipeline parallelism, expert parallelism, EPLB, and multi-node inference?
+
+How should VIME's current model and argument fences expand to support an integrated Kimi K2.6 Megatron actor path?
+
+What speedup remains when the sender performs full-model dirty-tensor discovery instead of reading two known target tensors?
