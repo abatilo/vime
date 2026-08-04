@@ -1747,12 +1747,12 @@ def _validate_update_weight_args(args) -> None:
         or args.update_weight_transport != "nccl"
         or getattr(args, "rollout_num_gpus", None) != 1
         or getattr(args, "rollout_num_gpus_per_engine", None) != 1
-        or (getattr(args, "actor_num_nodes", None), getattr(args, "actor_num_gpus_per_node", None)) != (1, 1)
+        or (getattr(args, "actor_num_nodes", None), getattr(args, "actor_num_gpus_per_node", None)) != (1, 1) or (getattr(args, "vocab_size", None), getattr(args, "padded_vocab_size", None)) != (248320, 248320)
         or getattr(args, "enable_mtp_training", False)
         or (getattr(args, "megatron_to_hf_mode", None), getattr(args, "spec", None)) != ("raw", ["vime_plugins.models.qwen3_5", "get_qwen3_5_spec"])
         or any(getattr(args, name, False) for name in ("megatron_config_path", "custom_config_path", "custom_model_provider_path", "custom_megatron_init_path", "use_fault_tolerance", "rollout_external", "vllm_config", "vllm_hf_config_path", "vllm_hf_overrides", "vllm_model_class_overrides", "vllm_revision", "vllm_code_revision"))
         or getattr(args, "vllm_model_impl", "auto") not in ("auto", "vllm") or any(getattr(args, name, "auto") != "auto" for name in ("vllm_dtype", "vllm_load_format"))
-        or any(getattr(args, name, False) for name in ("model_name", "vllm_quantization", "vllm_quantization_config", "fp16", "fp8_param_gather", "fp4_param"))
+        or getattr(args, "vllm_quantization_config", None) is not None or any(getattr(args, name, False) for name in ("model_name", "vllm_quantization", "fp16", "fp8_param_gather", "fp4_param"))
         or getattr(args, "prefill_num_servers", None) is not None
     ):
         raise NotImplementedError(

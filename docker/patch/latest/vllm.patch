@@ -359,7 +359,7 @@ diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/w
 +        self.model.load_weights(weights)
 +
      def shutdown(self) -> None:
-@@ -496 +503,25 @@ class IPCWeightTransferEngine(
+@@ -496 +503,22 @@ class IPCWeightTransferEngine(
              response.raise_for_status()
 +
 +
@@ -368,7 +368,6 @@ diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/w
 +    finish_weight_update = SparseNCCLWeightTransferEngine.finish_weight_update
 +
 +    def _load_weights(self, weights: list[tuple[str, torch.Tensor]]) -> None:
-+        patches = []
 +        for (name, indices), (value_name, values) in zip(
 +            weights[::2], weights[1::2], strict=True
 +        ):
@@ -382,9 +381,7 @@ diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/w
 +                    raise ValueError(
 +                        "Sparse IPC indices must be in bounds and strictly increasing"
 +                    )
-+            patches.append(SparseWeightPatch(name, indices, values.to(param.dtype)))
-+        for patch in patches:
-+            SparseNCCLWeightTransferEngine._apply_patch(self, patch)
++            SparseNCCLWeightTransferEngine._apply_patch(self, SparseWeightPatch(name, indices, values.to(param.dtype)))  # noqa: E501
 diff --git a/vllm/distributed/weight_transfer/packed_tensor.py b/vllm/distributed/weight_transfer/packed_tensor.py
 --- a/vllm/distributed/weight_transfer/packed_tensor.py
 +++ b/vllm/distributed/weight_transfer/packed_tensor.py
@@ -392,7 +389,7 @@ diff --git a/vllm/distributed/weight_transfer/packed_tensor.py b/vllm/distribute
      return [
 -        (name, t.clone())
 -        for name, t in unpack_tensor(packed, names, shapes, dtypes, tensor_sizes)
-+        (name, raw.clone().view(dtype).view(*shape))
++        (name, raw.clone().view(dtype).view(shape))
 +        for name, shape, dtype, raw in zip(
 +            names, shapes, dtypes, packed.split(tensor_sizes), strict=True
 +        )
