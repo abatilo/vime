@@ -1,0 +1,143 @@
+## Conversation
+
+The user asked for an end-to-end sparse delta weight synchronization proof of concept. The user required frequent atomic commits and a fresh family of harsh critics after every commit. The critics must focus on functional correctness and the smallest possible cumulative diff. The user explicitly accepted proof-of-concept code without committed tests or comments. Commit 2db39dd6 rejected non-native vLLM model implementations. Its post-commit route review found that --model-name could still spoof the converter identity while the vLLM server loaded a different hf_checkpoint. This commit closes that route with no increase in physical source lines.
+
+## Actions
+
+1. Read the Git log with notes and the complete note on parent commit 2db39dd6 before editing.
+2. Spawned eight fresh no-history, read-only critics after 2db39dd6.
+3. Assigned exact model implementation, route matrix, cumulative minimality, sender lifecycle, receiver, regression, build, and final source audits.
+4. Allowed the critics approximately two minutes, then requested immediate current verdicts to preserve the speed-of-light workflow.
+5. Collected five substantive completed source verdicts and three explicitly incomplete breadth verdicts.
+6. Appended every critic result and the reconciled decisions to the Git note on 2db39dd6 before modifying code.
+7. Closed all eight critic agents.
+8. Inspected vime/backends/megatron_utils/actor.py around weight updater construction.
+9. Confirmed the normal actor passes type(self.hf_config).__name__.lower() as model_name.
+10. Confirmed args.model_name overrides that checkpoint-derived value when it is non-None.
+11. Inspected the --model-name argument definition in vime/utils/arguments.py.
+12. Confirmed the override exists for converter selection and defaults to None.
+13. Inspected raw conversion dispatch in vime/backends/megatron_utils/megatron_to_hf/__init__.py.
+14. Confirmed the Qwen3.5 converter dispatches by the model_name string.
+15. Confirmed the sparse updater constructor's exact Qwen3.5 identity fence evaluates the already overridden model_name value.
+16. Confirmed the vLLM server independently loads args.hf_checkpoint.
+17. Concluded that a user could supply qwen3_5config plus spoofed training geometry for another checkpoint and bypass the intended identity link.
+18. Added model_name to the existing ordered tuple of truthy unsupported delta overrides.
+19. Kept model_name first in that tuple so converter identity is rejected before parameter-representation flags.
+20. Preserved missing-attribute behavior through getattr with False.
+21. Preserved the normal None default because None is falsey.
+22. Preserved full-mode behavior because the tuple is evaluated only inside update_weight_mode == delta validation.
+23. Preserved the exact number of physical lines by extending the existing tuple rather than adding a new predicate.
+24. Added no helper, abstraction, dependency, comment, committed test, new branch, engine change, updater change, manifest, or nested vLLM patch hunk.
+25. Ran git diff --check. It completed with no output.
+26. Confirmed the source diff was one insertion and one deletion on one existing line in vime/utils/arguments.py.
+27. Ran python3.10 -m ruff check vime/utils/arguments.py. Ruff reported All checks passed.
+28. Ran python3.10 -m py_compile vime/utils/arguments.py. Compilation completed successfully.
+29. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+30. Pytest collected 25 tests and reported 25 passed, 2 warnings in 0.95 seconds.
+31. The warnings were the existing pynvml deprecation warning and missing local Megatron package warning.
+32. Ran a dedicated identity matrix through tests/test_megatron_argument_validation.py load_vime_arguments_module.
+33. Confirmed delta mode accepts a missing model_name attribute.
+34. Confirmed delta mode accepts model_name=None.
+35. Confirmed delta mode rejects model_name=qwen3_5config.
+36. Confirmed full mode still accepts model_name=qwen3_5config.
+37. The smoke reported model identity fence passed: missing and None accepted, delta override rejected, full override preserved.
+38. Staged only vime/utils/arguments.py.
+39. Ran git diff --cached --check. It completed with no output.
+40. Confirmed the staged diff was one insertion and one deletion in one product file.
+41. Committed with message fix: bind delta converter identity to checkpoint.
+42. The exact commit is 46c786a14e34731894c97f8effabb10ed99484a1.
+43. Its exact Git tree is 83e1ac90e57976fb30e56e01d1e9d18f80a1ce66.
+44. The new vime/utils/arguments.py SHA-256 is f1d5a7deb8dfcb28f84888b829952b2efa52334618952a9b6ee290817a7483ad.
+45. The updater remains byte-identical with SHA-256 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+46. The nested vLLM patch remains byte-identical with SHA-256 d130b968e6ff944053ea1e68bfb9dd97590930286810a51e8e26c314c5ce18ca.
+47. The cumulative diff against pr-360 remains 197 insertions and 16 deletions across six files.
+48. The cumulative file counts remain 76/0 for docker/patch/latest/vllm.patch, 1/1 for actor.py, 1/1 for hf_weight_iterator_direct.py, 92/6 for update_weight_from_tensor.py, 2/2 for vllm_engine.py, and 25/6 for arguments.py.
+49. Confirmed the worktree is clean after the commit.
+50. Confirmed the branch contains 25 commits after pr-360. The current commit was the only commit missing a note before this note was attached.
+51. No image, registry object, Kubernetes object, evidence file, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+No implementation or verification command failed during this commit.
+
+The critic fleet was interrupted after approximately two minutes. Goodall the 3rd, Raman the 3rd, and Poincare the 3rd explicitly returned incomplete breadth verdicts. They found no concrete defect or reduction before the stop. Their missing build and cumulative checks remain mandatory after this commit's source review.
+
+Pascal the 3rd proposed requiring explicit vllm instead of accepting the default auto implementation. That proposal correctly identified that auto can fall back in general, but it did not connect the updater constructor's exact model fence with the actual hf_checkpoint config path. Rejecting model_name overrides closes that identity gap. The pinned Qwen3.5 checkpoint then selects a native implementation that exists at pinned vLLM commit 752a3a50.
+
+Anscombe the 3rd reported that malformed later metadata can fail after an earlier pair mutates. This is a real production atomicity limitation. It is not an accepted POC blocker because the producer is trusted, valid pair semantics are proven, updates are absolute replacements, and ambiguous failure requires fail-stop receiver replacement. The limitation remains documented rather than silently dismissed.
+
+The previous exact image and Kubernetes evidence still bind predecessor 13a528db. A fresh immutable image and proof remain mandatory for this commit.
+
+## Dead Ends
+
+Adding a new standalone model_name predicate was rejected because the existing truthy unsupported-field tuple expresses the same boundary without another physical line.
+
+Requiring explicit --vllm-model-impl vllm was rejected because it would reject the normal pinned auto default. Once model_name spoofing is closed, actual Qwen3.5 config identity and pinned native model support make auto deterministic for this proof.
+
+Accepting a truthy model_name override was rejected because the string can diverge from the actual hf_checkpoint loaded by vLLM.
+
+Comparing model_name to qwen3_5config in command-line validation was rejected because that would still trust a user-supplied identity string.
+
+Adding a second AutoConfig load in command-line validation was rejected because the actor already loads the actual config and the updater constructor validates its derived class and exact geometry.
+
+Adding a receiver-side architecture translation layer was rejected because it would be substantially larger than one scope fence.
+
+Preflighting every sparse pair mutation invariant was deferred as production hardening outside the trusted-producer, fail-stop POC.
+
+Adding a committed test was rejected because the user said committed tests were unnecessary for this proof. The existing focused suite and external identity matrix passed.
+
+## Hints for Future Agents
+
+Read this note and the notes on 2db39dd6, c6abf702, and 1b05e40c before changing route or state fences.
+
+Keep model_name in the truthy unsupported-field tuple for delta mode.
+
+A falsey or absent model_name causes the actor to derive qwen3_5config from the actual hf_checkpoint config.
+
+The updater constructor then checks exact Qwen3.5-0.8B identity and geometry before any weight update.
+
+The vLLM server loads the same hf_checkpoint. Pinned vLLM 752a3a50 contains a native Qwen3.5 implementation, so auto selects the native route for the supported checkpoint.
+
+The delta proof continues to accept vllm_model_impl auto and vllm only. It rejects transformers and terratorch.
+
+Keep if snapshots around _delta_snapshot.update(snapshots). Its deletion breaks six full-mode tests and optional-state isolation.
+
+Treat malformed sparse metadata as fail-stop in this POC. Do not retry an ambiguously failed receiver without replacement.
+
+A fresh post-46c786a1 critic family is mandatory before the build-readiness gate.
+
+The final image must archive exact commit 46c786a14e34731894c97f8effabb10ed99484a1 and label tree 83e1ac90e57976fb30e56e01d1e9d18f80a1ce66.
+
+Create a fresh temporary build context. Do not reuse any /tmp/vime-build-* source tree.
+
+Every Kubernetes command must include --context inference-dev-eu-n-04a.
+
+Before deleting the three predecessor proof Pods, read and record their exact current UIDs. Do not delete the unrelated preexisting vime-sparse-ipc-proof Pod.
+
+Do not push the branch or refs/notes/commits unless the user explicitly requests a push.
+
+## Codebase Discoveries
+
+The --model-name option can override the checkpoint-derived Hugging Face config class used for converter dispatch.
+
+The sparse updater's constructor fence previously validated the already overridden string, not an independently derived checkpoint identity.
+
+The vLLM server loads hf_checkpoint independently, so a model_name string and runtime model architecture could diverge.
+
+Adding model_name to the existing truthy tuple closes that divergence without increasing physical source lines.
+
+The actual supported identity chain is hf_checkpoint to AutoConfig class qwen3_5config to exact updater geometry to native pinned vLLM Qwen3.5 implementation.
+
+## Open Questions
+
+Will the fresh post-46c786a1 critic family approve the exact image build?
+
+Will the complete independent build-readiness checks pass for exact 46c786a1?
+
+Will the exact 46c786a1 image reproduce direct sparse, full-control, and fused packed-shard proofs?
+
+What exact receiver and end-to-end timing will the final image produce under current cluster load?
+
+The proof still uses a checkpoint-backed iterator instead of a live Megatron actor.
+
+The sender still performs an O(N) CPU comparison to discover changed values. This comparison can dominate end-to-end latency even when the wire payload is tiny.
