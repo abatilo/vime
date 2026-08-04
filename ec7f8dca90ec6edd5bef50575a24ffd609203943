@@ -466,3 +466,168 @@ How does the route behave under pipeline parallelism, expert parallelism, EPLB, 
 How should VIME's current model and argument fences expand to support an integrated Kimi K2.6 Megatron actor path?
 
 What speedup remains when the sender performs full-model dirty-tensor discovery instead of reading two known target tensors?
+
+## Final Evidence Critic Family and Reconciliation
+
+### Conversation
+
+After the Kimi K2.6 benchmark completed, the user still required a perfectly demonstrable result, harsh critic review, minimal changed lines, complete Git-note history, and cleanup of temporary compute. Eight fresh independent critics reviewed the exact ec7f8dca source, immutable image, Kubernetes objects, raw evidence summaries, timing math, selected-tensor correctness, partial-rank failure, branch history, and claim boundaries. This review occurred after the successful benchmark and before final cleanup.
+
+### Actions
+
+1. Spawned eight fresh read-only critics. None edited source, added a note, committed, built an image, pushed a registry object, or intentionally changed Kubernetes state.
+2. Huygens the 4th, agent 019fcd70-2fb4-7081-8cc3-69f23c1836eb, audited timing and returned GO with claim corrections.
+3. Heisenberg the 4th, agent 019fcd70-3705-7713-972b-3d95a20bb825, audited tensor and inference exactness and returned GO.
+4. Kant the 4th, agent 019fcd70-490e-7530-a6b7-00cd8c2beaac, audited the injected failure and returned GO for caller-enforced fail-stop recovery.
+5. Volta the 4th, agent 019fcd70-32c2-7f63-888b-aff68ad4db74, audited image, Pod, node, ConfigMap, artifact, and Secret identity and returned GO with evidence-hardening corrections.
+6. Averroes the 4th, agent 019fcd70-3d07-7f12-a627-1dff68c4a83d, audited product minimality and returned BLOCK because the no-op start hook also permitted unsupported expanded worker topologies.
+7. Pasteur the 4th, agent 019fcd70-432c-77f1-ba88-a89464fb66d7, audited Git history and returned BLOCK until the intended concurrent topology edit was committed, reviewed, rebuilt, and rerun.
+8. Mencius the 4th, agent 019fcd70-4f25-70b1-8f8c-529e4eae70e8, audited claim boundaries and returned GO for a narrow vLLM receiver proof.
+9. Fermat the 4th, agent 019fcd70-54c4-7542-b355-a6101a822686, reconstructed the end-to-end run and returned BLOCK until fail-stop evidence was reread and the GPU Pod was deleted.
+10. Independently recalculated sparse median 2361.040962 milliseconds and full median 436106.355048 milliseconds.
+11. Independently recalculated their ratio as 184.7093557744044.
+12. Confirmed all five paired sparse totals were lower than their full-reload totals.
+13. Confirmed the median of the five pairwise ratios is 186.79865313787428, not 184.7093557744044.
+14. Confirmed the measured order alternated, with sparse first in three pairs and full first in two. It was not perfectly balanced.
+15. Confirmed both totals include pause, mutation, verification, and resume.
+16. Confirmed sparse pause time was dominated by draining one in-flight 16-token generation.
+17. Confirmed full iterator time measures blocking inside next(iterator), not physical disk-read time.
+18. Confirmed full apply_process is residual reload processing outside iterator waits, not pure GPU-application time.
+19. Confirmed both benchmark containers used image digest sha256:752f730adb212b354279161a2e6b89613dbb3933c0258c73bbe7a7ce256b966b with zero restarts.
+20. Confirmed benchmark Pod UID f1713c2c-9b4c-473a-b16f-1373e87c3978 and node s16pg1k4 match the artifact.
+21. Confirmed ConfigMap UID cce36ab0-9e87-4ca8-b798-325df198e274.
+22. Rehashed all four ConfigMap data entries with jq -j and confirmed exact equality with local disposable harness files.
+23. Confirmed failure_driver.py SHA-256 485bbd0790681935edab6ff39af01e289d2efc8626130c2f3779c614e5d75e5e.
+24. Confirmed k26_driver.py SHA-256 a847caa87d80b30238e414b687ad16762d826a3fdccb95948150a3b65624f121.
+25. Confirmed k26_extension.py SHA-256 e35d90f99d647facbcc1e49733cc19aa592cc4468709824fb62296bc2a4e85e6.
+26. Confirmed prepare_checkpoint.py SHA-256 1f668275b721db47d4a1143f3292b0a88e5c2017fef23179feae442200539a4d.
+27. Confirmed the live benchmark vLLM endpoint returned HTTP 200 and is_paused false before cleanup.
+28. Recreated the exact read-only fail-stop evidence reader on node s16pg1k4.
+29. The new reader Pod UID was d0ef71fd-4318-4da6-9cbe-2f3631adc3d1.
+30. The reader used the same immutable image digest, exited zero, and had zero restarts.
+31. The reader independently read 7882 bytes and reproduced fail-stop artifact SHA-256 0558c6a69ef14ad36f461aa45536a567b99f15195ecb1b9f4f199f1c08fee2c3.
+32. The reader reproduced embedded source revision ec7f8dca90ec6edd5bef50575a24ffd609203943, source Pod UID 816e18c0-b157-4619-8cc0-8e2235c03645, node s16pg1k4, and the immutable image digest.
+33. The reader reproduced the expected HTTP 500 for missing rank-three GPU UUID 2bd1e839-1f28-d04d-8c3d-36079c2f2017.
+34. The reader reproduced all four producer completions.
+35. The reader reproduced B hashes and active true on ranks zero through two.
+36. The reader reproduced A hashes and active false on rank three.
+37. The reader reproduced paused_after_failure true.
+38. Deleted the short-lived rereader after capturing its exact log and UID.
+39. Listed namespace Secrets and confirmed only pre-existing cw598e-pull and infr-object-storage remain.
+40. Confirmed the proof-created vime-k26-cwstudio-20260804a credential Secret is absent.
+41. Resolved the exact cleanup targets and UIDs before deletion.
+42. Deleted benchmark Pod vime-k26-benchmark-ec7f8dca-a, UID f1713c2c-9b4c-473a-b16f-1373e87c3978.
+43. Deleted benchmark reader vime-k26-benchmark-reader-ec7f8dca-a, UID 6657cb5d-6907-4212-9c6a-67e6f094efdf.
+44. Deleted inference reader vime-k26-inference-reader-ec7f8dca-a, UID e3c3d58e-f8ae-449c-9ce3-87d343970240.
+45. Verified no vime-k26 benchmark, inference, or evidence Pod remains.
+46. Retained ConfigMap vime-k26-proof-ec7f8dca and node-local models and raw evidence for review.
+47. Accepted the topology BLOCK and created child commit f8fc150b10c58086144febc3ca6221270f3ad342.
+48. Child commit f8fc150b adds the smallest start-session guard that permits TP-only worker worlds and rejects PP, prefill-context, or data-parallel expansion.
+49. No source line was changed to address timing, evidence, or claim wording.
+50. No branch, Git note, image, or registry reference was pushed.
+
+### Critic Findings
+
+Huygens confirmed the exact ratio-of-medians calculation. The accurate primary wording is ratio of median total-update times: 184.7x. The median pairwise speedup is 186.799x. Huygens found no benchmark invalidation and no safe source deletion.
+
+Heisenberg confirmed the two selected replicated BF16 tensors, exact A and B hashes on all four ranks, stable worker process IDs and parameter pointers, exact UUID handle routing, inactive sessions before resume, and zero dense model.load_weights calls during accepted sparse updates. The witnessed warm sparse B inference exactly matched the witnessed cold full B token IDs and log probabilities, with recorded maximum difference zero. Other repeated checks used the harness tolerance. Heisenberg found no hidden dense reload.
+
+Kant confirmed the injected rank-three missing-UUID request consumed all rank-ordered worker replies, returned HTTP 500, left ranks zero through two at B and rank three at A, retained pause, and performed no finish or resume. This proves non-atomic failure and a caller-enforced fail-stop recovery policy. It does not prove rollback, automatic engine poisoning, or normal sender error propagation. Pod replacement is mandatory after an ambiguous update error.
+
+Volta confirmed the Git tree, image labels, image platform, pinned vLLM revision, Pod UID, node UID, four GB300 devices, ConfigMap identity, harness hashes, artifact identity, and zero restarts. Volta identified that the sentence No object-store credential Secret remains was false because the pre-existing infr-object-storage Secret remains. The corrected sentence is No proof-created object-store credential Secret remains.
+
+Averroes found the only product BLOCK. The ec7f8dca no-op start alias removed not only the sparse NCCL TP=1 fence but also every PP and related worker-world fence. Pipeline workers can omit parameters, while sparse IPC resolves every requested name on every worker. The smallest correction is a TP-only start guard. Child commit f8fc150b implements that correction. A fresh image and K2.6 TP=4 sparse lifecycle are required. The six expensive full controls need not repeat because the data path is unchanged.
+
+Pasteur confirmed every one of the 32 commits after local pr-360 had a nonempty required Git note at the time of review. Pasteur observed the intended uncommitted topology edit during concurrent work and correctly required commit, note, review, rebuild, and rerun. Child commit f8fc150b satisfies the commit and note portions. Its independent critic, build, and runtime gates remain separate.
+
+Mencius confirmed the narrow proof and rejected broader language. This is not integrated K2.6 support through VIME update mode delta. It is the patched vLLM sparse CUDA IPC receiver with a same-Pod external producer. The harness selected two known tensors and transmitted every changed element. It did not discover changes across all 208550 checkpoint tensors. The receiver applies absolute replacement values. Delta refers to omitting unchanged tensors or indices, not adding numerical differences.
+
+Fermat confirmed 18 accepted sparse updates, six full reloads, seven complete checkpoint load sequences including startup, 24 successful pause and resume lifecycles, zero accepted-run HTTP failures, and the benchmark and inference evidence. Fermat's fail-stop evidence-access and cleanup BLOCKs were satisfied by the short-lived rereader and exact Pod deletions.
+
+### Corrected Claims
+
+1. Say ratio of median total-update times: 184.7x.
+2. Do not call 184.7x the median pairwise speedup. That value is 186.799x.
+3. Say selected-tensor sparse replacement against a direct full-checkpoint vLLM reload control.
+4. Say the tested route used a same-Pod external producer and patched vLLM sparse IPC.
+5. Do not claim integrated VIME K2.6 support.
+6. Do not claim full-model dirty-tensor discovery.
+7. Do not claim packed INT4 expert updates.
+8. Do not claim whole-checkpoint cryptographic identity. Only config, index, selected targets, counts, sizes, and observed architecture were attested.
+9. Say partial receiver failure was characterized under a manual caller-enforced fail-stop policy.
+10. Do not claim rollback or automatic Pod termination.
+11. Require Pod replacement after every ambiguous update failure.
+12. Say no proof-created credential Secret remains.
+13. State that raw artifacts remain only on node-local NVMe.
+14. State that the ConfigMap is mutable, although its current UID, resource version, and hashes were verified.
+15. State that the prior timing image is ec7f8dca and the corrected topology image still needs a TP=4 sparse rerun.
+
+### Errors & Mistakes
+
+A read-only artifact hash attempt executed inside the live vLLM container with paths under /evidence. Only the sidecar mounted /evidence, and the sidecar had already exited. sha256sum reported No such file or directory for both artifacts. The retained benchmark reader log already supplied the benchmark hash. A new short-lived read-only hostPath reader then independently rehashed the fail-stop artifact.
+
+A local sha256sum command expanded a wildcard that included __pycache__, a directory. sha256sum reported Is a directory and exited one after printing the expected hashes for every regular harness file. Later exact file hashes succeeded.
+
+One JavaScript audit wrapper attempted JSON.parse on kubectl output that began with a warning line. It failed with SyntaxError: Unexpected token 'W'. No cluster mutation occurred. The retry piped kubectl JSON through jq and printed the exact target UIDs and states.
+
+The original runtime note said No object-store credential Secret remains in the namespace. That wording was overbroad. The temporary proof-created Secret is deleted, but pre-existing infr-object-storage remains. This appended section is the authoritative correction.
+
+No benchmark assertion, artifact reread, ConfigMap hash, final health check, exact Pod deletion, or Git operation failed.
+
+### Dead Ends
+
+Adding rollback was rejected because the existing proof intentionally uses smaller caller-enforced Pod replacement after ambiguous failure.
+
+Adding summary-only PID and pointer fields to the disposable harness was rejected after the raw artifact and preserved session evidence already exposed those values and every runtime assertion had passed.
+
+Uploading artifacts to object storage was not attempted. The user authorized model download, registry use, and node-local NVMe, but did not authorize a new durable object-store publication. The final report must disclose node-local durability.
+
+Changing the measured harness to rename fields after the completed run was rejected. The final report defines timing terms precisely.
+
+Deleting the six earlier VIME source changes was rejected because they preserve the earlier integrated Qwen3.5 proof. The K2.6 proof alone exercises the nested vLLM receiver patch, but both demonstrations remain in branch scope.
+
+Treating the ec7f8dca topology BLOCK as a documentation-only limitation was rejected. The public backend requires a fail-closed source guard.
+
+### Hints for Future Agents
+
+Read this appended reconciliation and the note on child commit f8fc150b before rebuilding or interpreting the proof.
+
+The ec7f8dca timing artifact remains valid for exact TP=4, PP=1, DP=1 behavior.
+
+The corrected f8fc150b image still requires a K2.6 TP=4 accepted sparse lifecycle before final handoff.
+
+Do not rerun six full controls unless a later change touches the sparse transfer, receiver apply, or full reload data path.
+
+Use explicit --context inference-dev-eu-n-04a on every Kubernetes command.
+
+Do not recreate or delete older unrelated VIME proof Pods.
+
+Do not delete ConfigMap vime-k26-proof-ec7f8dca or the hostPath model and evidence before the user reviews this result.
+
+Do not push the branch or refs/notes/commits unless the user explicitly asks.
+
+### Codebase Discoveries
+
+The existing sparse IPC receiver can update TP workers because each receiver selects a producer allocation by physical CUDA UUID.
+
+Pipeline-parallel parameter omission creates a distinct risk that the successful TP-only run did not expose.
+
+The manual fail-stop failure test proves a split B/B/B/A state is possible. It is evidence against retry or resume on the same Pod.
+
+At two selected BF16 targets, transfer and in-place receiver work are milliseconds. Sparse service interruption is dominated by draining the in-flight request.
+
+The full K2.6 INT4 reload is dominated by model processing outside checkpoint iterator waits.
+
+### Open Questions
+
+Will the f8fc150b critic family approve its exact topology invariant?
+
+Will the corrected image reproduce the expected source hashes?
+
+Will one corrected-image K2.6 TP=4 sparse lifecycle reproduce exact target, pointer, PID, UUID, lifecycle, and inference evidence?
+
+How will performance change at realistic dirty-tensor density?
+
+How should packed INT4 expert checkpoint tensors map to runtime storage?
+
+What durable evidence destination should a later production benchmark use?
