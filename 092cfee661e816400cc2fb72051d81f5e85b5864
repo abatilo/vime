@@ -1,0 +1,181 @@
+## Conversation
+The user asked for an end-to-end, speed-of-light proof of sparse CUDA IPC delta updates on top of VIME PR 360. The user authorized Pods in Kubernetes context inference-dev-eu-n-04a, the k3-k8s ARM64 BuildKit builder, the default-namespace private registry, and node-local NVMe scratch. The user requires frequent incremental commits. Every commit must be followed by a fresh family of harsh, fair critics. Those critics must focus on reducing changed lines while preserving functional correctness. The result is a deliberately narrow proof of concept. Added comments and tracked unit tests are not required.
+
+Commit 34736385 kept delta version state committed until transfer completion. Eight critics reviewed that commit and the cumulative pr-360...34736385 range. Their reports found a full-mode role-override regression, incomplete one-engine topology checks, unsupported source dtypes accepted by element size, incomplete Qwen3.5 linear-attention geometry fencing, and a pause mode that froze rather than drained in-flight requests. This commit applies only those findings that protect the exact one-rank Qwen3.5-0.8B proof.
+
+## Actions
+1. Read git log with notes and read the complete note on commit 34736385 before editing.
+2. Collected the final reports from Erdos the 2nd, Helmholtz the 2nd, Boyle the 2nd, Chandrasekhar the 2nd, Jason the 2nd, Hegel the 2nd, Zeno the 2nd, and Pauli the 2nd.
+3. Closed all eight completed critic agents after collecting their reports.
+4. Appended the reconciled critic results to the note on commit 34736385 before editing.
+5. Inspected vime/backends/megatron_utils/update_weight/update_weight_from_tensor.py around model fencing, runtime engine connection, version publication, sparse snapshot creation, packed-name conversion, and offset calculation.
+6. Inspected vime/utils/arguments.py around custom YAML application, role overrides, topology normalization, and update-weight validation.
+7. Inspected vime/backends/vllm_utils/vllm_engine.py around the HTTP pause request.
+8. Inspected pinned vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34 in vllm/v1/engine/async_llm.py and vllm/v1/engine/core.py.
+9. Confirmed vLLM PauseMode accepts abort, wait, and keep.
+10. Confirmed mode=wait queues new requests and keeps stepping until in-flight requests drain.
+11. Confirmed mode=keep sets PAUSED_ALL and freezes queued or active work until resume.
+12. Inspected the live Pod default/vime-sparse-ipc-proof through explicit context inference-dev-eu-n-04a.
+13. Confirmed the Pod UID is 3912fc77-53ce-4019-ae4c-98c7f68d437b and the node is s3prn9j4.
+14. Confirmed both containers use immutable image digest cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-poc@sha256:1fd64c51f40d5e0741e56f3eb730e8306197ebad638d6a00978867fbb4067441.
+15. Read /scratch/models/Qwen3.5-0.8B/config.json and the mounted safetensors metadata from the running vLLM container.
+16. Confirmed the checkpoint has 320 model.language_model tensors and 1,504,791,232 logical value bytes.
+17. Confirmed model.language_model.layers.0.linear_attn.in_proj_qkv.weight has shape [6144, 1024] and BF16 dtype.
+18. Confirmed model.language_model.layers.0.linear_attn.in_proj_z.weight has shape [2048, 1024] and BF16 dtype.
+19. Confirmed model.language_model.layers.0.linear_attn.in_proj_b.weight and in_proj_a.weight each have shape [16, 1024] and BF16 dtype.
+20. Confirmed the nested text_config has 24 layers, hidden size 1024, eight attention heads, two key-value heads, linear key and value head dimensions 128, and 16 linear key and value heads.
+21. Changed the actor role override check to reject only a real update_weight_mode change.
+22. An explicit full-to-full actor override is accepted again.
+23. A full-to-delta actor override remains rejected before receiver backend selection can diverge.
+24. Added rollout_num_gpus equal to one to delta argument validation.
+25. Replaced the actor GPU product check with an exact pair comparison against (1, 1).
+26. Added custom_config_path rejection to the exact delta proof scope.
+27. Added len(rollout_engines) equal to one to the runtime connection fence.
+28. Kept the existing engine_gpu_counts equal to [1], external-engine, and distributed-engine runtime fences.
+29. Added exact Qwen3.5-0.8B linear-attention source shape validation before packed offsets are applied.
+30. Changed source dtype validation from element size to exact torch.bfloat16 or torch.float32 membership.
+31. Selected torch.int16 or torch.int32 bit views from the exact source dtype.
+32. Kept full-mode version timing unchanged.
+33. Simplified final successful version assignment so both modes assign next_weight_version after the final barrier. Full mode already held that same value.
+34. Changed VLLMEngine.pause_generation from mode=keep to mode=wait.
+35. Sent a live pause request with mode=wait and clear_cache=false to the existing proof server.
+36. The server returned {"status":"paused"}.
+37. Sent the matching resume request.
+38. The server returned {"status":"resumed"}.
+39. Attempted to remove a no-op blank-line replacement from the nested vLLM factory patch.
+40. Restored the original nested patch hunk after validation showed that the minimized nested diff either became corrupt or introduced outer-file trailing whitespace.
+41. Ran Ruff on the three changed VIME Python files. It returned All checks passed.
+42. Ran py_compile on the same three files. It passed.
+43. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py.
+44. All 24 focused tests passed after correcting the failed line-reduction attempt.
+45. Ran an AST-isolated role and topology smoke.
+46. The smoke accepted full-to-full and ordinary actor overrides.
+47. The smoke rejected full-to-delta, zero rollout GPUs, negative actor topology, and custom configuration.
+48. Ran a stubbed sparse-update smoke against the real changed method.
+49. The smoke accepted BF16 and FP32 generic tensors.
+50. The smoke rejected FP16.
+51. The smoke rejected an invalid linear-attention shape.
+52. The smoke accepted in_proj_a shape [16, 1024] and verified its packed indices start at offset 16,384.
+53. Created a fresh detached worktree from exact vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34.
+54. Ran git apply --check --verbose for the complete docker/patch/latest/vllm.patch. All eleven files passed.
+55. Applied the complete patch in the fresh worktree.
+56. Ran Ruff on generated factory.py, ipc_engine.py, packed_tensor.py, and sparse_nccl_engine.py. It returned All checks passed.
+57. Ran py_compile on those four generated files. It passed.
+58. Ran git diff --check in the generated vLLM worktree. It passed.
+59. Confirmed generated factory.py SHA-256 is 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793.
+60. Confirmed generated ipc_engine.py SHA-256 is 2d988e14613c15bd2c00a6c0522dfd2de10ff7fad4c70302d0645072c7d748cc.
+61. Confirmed generated packed_tensor.py SHA-256 is 9ad38d497d6020f20f32ba6da4fcc906c110a1dd452704a162393d5df67977b7.
+62. Ran git diff --cached --check before commit. It passed.
+63. Committed only update_weight_from_tensor.py, vllm_engine.py, and arguments.py.
+64. The commit contains 28 additions and nine deletions.
+65. No image, registry tag, branch, GitHub pull request, or Git remote changed during this commit.
+66. The only live Kubernetes state changes were a successful pause and immediate resume on the existing proof server.
+
+## Errors & Mistakes
+1. The first verification run had six test failures in tests/utils/test_update_weight_from_tensor.py.
+2. The exact error was AttributeError: 'UpdateWeightFromTensor' object has no attribute '_delta_snapshot' at update_weight_from_tensor.py line 322.
+3. The failure came from accepting a critic's one-line reduction that made self._delta_snapshot.update(snapshots) unconditional.
+4. Production instances initialize _delta_snapshot, but existing full-mode test fixtures intentionally construct the object through __new__ and omit delta-only state.
+5. The unconditional snapshot update was restored to if snapshots before commit.
+6. The first fresh nested-patch verification failed with error: corrupt patch at line 339.
+7. The corrupt hunk came from manually reducing the factory hunk without preserving valid unified-diff context counts.
+8. Regenerating the ordinary factory diff produced a context-only blank line.
+9. Storing that context-only blank line inside the tracked patch made the outer repository report docker/patch/latest/vllm.patch:331: trailing whitespace.
+10. The nested patch therefore retains the original no-op blank-line replacement. It applies cleanly and keeps outer git diff --check clean.
+11. The initial parallel verification command reported exit code zero for the shell even though pytest failed because later git diff --check succeeded. The detailed pytest output exposed the failures.
+12. Subsequent verification used the corrected source and all 24 focused tests passed.
+13. No tracked tests were changed to hide or accommodate either failure.
+14. No failed source edit was committed.
+15. The live config probe initially printed an empty top-level geometry dictionary because Qwen3.5 stores language settings under text_config.
+16. A second probe read text_config and confirmed the expected dimensions.
+17. No receiver retry was attempted after an ambiguous transfer failure because this commit did not run a transfer.
+
+## Dead Ends
+1. Hardcoding a first-sync count of 320 tensors and 1,504,791,232 bytes in runtime code was rejected.
+2. A real tied-weight Megatron model can expose a converted lm_head alias even when the source checkpoint omits that stored tensor.
+3. The integrated proof harness will assert exact source completeness instead of adding a checkpoint-specific runtime invariant.
+4. General same-engine retry recovery was rejected for this proof.
+5. A failure after start_weight_update is ambiguous because the receiver can remain active or partially mutated.
+6. The proof contract is fail-stop. Replace the receiver Pod before any retry after an ambiguous failure.
+7. Resuming inference after a failed sparse transfer was rejected because partially updated weights can produce invalid outputs.
+8. Splitting individual cold-sync tensors was deferred until measured memory shows it is necessary.
+9. The exact GB300 provides substantial headroom, and the live proof must record peak host and GPU memory.
+10. Removing PR 360's non-colocated disk-delta branch was rejected as unrelated base-code churn.
+11. Removing the actor role-override fence was rejected because later role configuration can otherwise change sender mode after receiver selection.
+12. Removing values.to(param.dtype) from the receiver was deferred until the real full-checkpoint mapping verifies every source and target dtype.
+13. Removing receiver preflight, clone-before-view, strict metadata zip, one-inflight delta transfer, or topology fences was rejected.
+14. Deleting the 241-line standalone proof was deferred until the integrated replacement reproduces its transport evidence.
+15. The nested factory blank-line reduction was rejected after two concrete validation failures.
+16. Changing pause mode to abort was rejected. The exact desired behavior is to complete existing requests, queue new requests, update weights, and then resume.
+17. Keeping pause mode keep was rejected because active requests would remain frozen across weight mutation.
+
+## Hints for Future Agents
+1. Read this note and the notes on 34736385, 1b05e40c, c44f40ab, and bcbe5894 before changing the proof.
+2. Spawn a fresh critic family immediately after this commit and before building the image.
+3. Critics must inspect exact commit 092cfee6 and cumulative pr-360...092cfee6.
+4. The accepted runtime is exactly one actor node, one actor GPU, one rollout GPU, one rollout engine, and one engine GPU.
+5. The exact route is colocated, NCCL-selected tensor transfer with sparse_ipc as the vLLM receiver backend.
+6. The route requires raw Megatron-to-HF conversion.
+7. The route rejects MTP, prefill servers, custom YAML, role-specific Megatron config, external engines, distributed engines, vLLM config files, vLLM runtime quantization, and checkpoint quantization.
+8. The model guard is exact dense Qwen3.5-0.8B.
+9. Source tensors must be BF16 or FP32.
+10. Linear-attention qkv, z, b, and a shapes are exact and must remain fenced.
+11. in_proj_a uses its own 16,384 elements as the packed offset because the exact b and a shapes are equal.
+12. Request quiescence now uses mode=wait and clear_cache=false.
+13. The update path separately calls flush_cache after pause.
+14. A successful update commits snapshots and version only after finish, version publication, and the final barrier.
+15. An ambiguous failure is fail-stop. Do not retry against or resume the same receiver.
+16. The derivative image must replace /root/vime with a complete Git archive of this branch.
+17. Apply only the factory.py, ipc_engine.py, and packed_tensor.py hunks from the full vLLM patch to the immutable base image.
+18. Use base image cw598e.registry.cwcr.cloud/dev/abatilo/vime-delta-poc@sha256:13a921347ded406727454e8c32760d847aae9b1ea16b5ca104c9c50b4546f0a0.
+19. Verify imported VIME modules resolve under /root/vime.
+20. Verify all three generated vLLM SHA-256 values in the built image.
+21. Use Kubernetes context inference-dev-eu-n-04a explicitly for every command.
+22. Record the immutable image digest, runtime imageID, Pod UID, node, CUDA UUID, source hashes, request counts, logical value bytes, timings, and peak memory.
+23. Run cold sparse, unchanged sparse, and warm changed sparse passes.
+24. Assert the exact checkpoint has 320 language-model names and 1,504,791,232 logical value bytes in the proof harness.
+25. Exercise two one-element BF16 patches whose packed layout starts the second int32 slice at byte offset six.
+26. Verify selected parameter data_ptr values do not change.
+27. Verify generation succeeds before and after each successful update.
+28. Compare warm sparse against ordinary full IPC with identical pause, flush, start, finish, version, and resume boundaries.
+29. Include CPU snapshot and comparison time in sparse timing.
+30. Do not call logical CUDA IPC payload bytes network bytes.
+31. After integrated evidence succeeds, delete examples/sparse_ipc_sidecar/proof.py and examples/sparse_ipc_sidecar/pod.yaml in a separate reduction commit.
+32. Do not push the branch or refs/notes/commits without explicit user instruction.
+
+## Codebase Discoveries
+1. The pinned vLLM multiprocess engine distinguishes draining pause mode from frozen pause mode.
+2. The HTTP pause endpoint accepts mode=wait on the exact running image.
+3. Qwen3.5 stores language geometry under config.json text_config rather than at the top level.
+4. The exact source checkpoint stores 320 model.language_model tensors.
+5. The exact source checkpoint stores 1,504,791,232 logical value bytes.
+6. Qwen3.5-0.8B linear-attention b and a projections each contain 16,384 BF16 elements.
+7. The packed BA target therefore accepts the existing a offset only under the new exact shape fence.
+8. Element-size checks are insufficient for semantic dtype support because FP16 and INT16 share BF16's two-byte width.
+9. Actor role configuration can repeat the base mode without changing receiver semantics.
+10. A role fence must compare values, not reject key presence.
+11. Colocation normalization can preserve an explicit zero rollout_num_gpus.
+12. One GPU per engine does not imply that any engine exists.
+13. Runtime rollout_engines length and engine_gpu_counts protect different boundaries.
+14. custom_config_path applies before final update-weight validation and can change audited fields.
+15. A nested unified diff can require a visually redundant blank-line replacement to remain both applyable and clean under the outer repository's whitespace check.
+16. Existing test fixtures intentionally exercise full mode without delta-only fields.
+17. The exact vLLM generated hashes did not change in this commit.
+
+## Open Questions
+1. Will the next critic family approve 092cfee6 for the immutable image build?
+2. Will the immutable base accept the three selected vLLM hunks inside BuildKit?
+3. Will the image contain only committed VIME source from 092cfee6?
+4. Will all imported VIME modules resolve from /root/vime?
+5. Will runtime hashes match the three expected generated hashes?
+6. Will the integrated sidecar load all 320 checkpoint tensors through the real UpdateWeightFromTensor path?
+7. Will every source name map to an existing vLLM target?
+8. Will cold sparse synchronization fit host and GPU memory without individual tensor splitting?
+9. What is the measured cold sparse peak host memory?
+10. What is the measured cold sparse peak GPU memory?
+11. Will unchanged sparse synchronization send zero update requests?
+12. Will the warm two-tensor delta exercise the byte-offset-six packed layout?
+13. Will selected vLLM parameter data pointers remain stable?
+14. Will generation remain correct after cold, unchanged, and changed updates?
+15. How much faster is warm sparse delta than an ordinary full IPC update under identical lifecycle boundaries?
+16. Can the 241-line standalone proof be deleted without losing unique evidence?
