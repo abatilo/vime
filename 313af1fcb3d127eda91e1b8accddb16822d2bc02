@@ -1,0 +1,109 @@
+## Conversation
+
+The user asked for a speed-of-light, end-to-end sparse CUDA IPC delta proof on top of VIME PR 360. The user required a commit for every product edit, an extremely verbose Git note on every commit, and a fresh family of harsh critics after every commit. Critics must focus on correctness and reducing total changed lines.
+
+The source had reached commit 13a528db7d4ddd668fd5f5fc7b3fb15e0b14ce3c and had passed exact-image direct, full-control, and fused-shard Kubernetes proofs. During the final interface audit, critic Lorentz the 2nd found one concrete validation gap. The delta producer supports BF16 and FP32 tensors, but an invocation with --fp16 passed the CLI fence. VIME would pause inference, begin an update session, and only then reject FP16 inside _make_sparse_updates. The smallest safe correction is one early validation condition.
+
+## Actions
+
+1. Read the complete Git note on 13a528db before editing.
+2. Collected the final bounded evidence critic family.
+3. Accepted the concrete NO-GO from Lorentz the 2nd.
+4. Independently traced _validate_update_weight_args in vime/utils/arguments.py.
+5. Independently traced vLLM dtype selection in vime/backends/vllm_utils/vllm_engine.py.
+6. Independently traced the BF16 and FP32 dtype guard in UpdateWeightFromTensor._make_sparse_updates.
+7. Confirmed no validated delta route silently falls back to full IPC.
+8. Added exactly one condition: or getattr(args, "fp16", False).
+9. Added no abstraction, helper, dependency, comment, test, manifest, or nested vLLM change.
+10. Ran a focused inline validation smoke.
+11. The corrected smoke confirmed fp16=False passes the narrow delta fence.
+12. The corrected smoke confirmed fp16=True raises NotImplementedError before updater construction.
+13. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+14. Pytest collected 25 tests and reported 25 passed, 2 warnings in 1.01 seconds.
+15. The warnings were the existing pynvml deprecation and missing local Megatron package warnings.
+16. Ran Ruff on vime/utils/arguments.py.
+17. Ruff reported All checks passed.
+18. Ran Python 3.10 compilation on vime/utils/arguments.py.
+19. Compilation completed successfully.
+20. Ran git diff --check before staging.
+21. Ran git diff --cached --check after staging.
+22. Both diff checks completed with no output.
+23. Confirmed the staged diff was one insertion in one product file.
+24. Committed with message fix: reject unsupported fp16 delta updates.
+25. The exact commit is 313af1fcb3d127eda91e1b8accddb16822d2bc02.
+26. Its Git tree is 1ab2630d0a44330b1392647f22cd3e75edc60ebf.
+27. The updater source remains byte-identical with SHA-256 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+28. The new arguments.py SHA-256 is 611cfe5af7cbf66c1b94892d5f3d5ef001bbfa67476756afd70f8dcd1f39ddeb.
+29. The cumulative product diff against pr-360 is now 197 additions and 16 deletions across six files.
+30. The worktree was clean after the commit.
+31. No registry object, Kubernetes object, proof evidence, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+The first direct smoke imported vime.utils.arguments through the normal module path. It failed before reaching the new condition with:
+
+ModuleNotFoundError: No module named 'vllm_router'
+
+The repository's argument tests install dependency stubs before loading that module. The smoke was corrected to use load_vime_arguments_module from tests/test_megatron_argument_validation.py with pytest.MonkeyPatch. The corrected smoke printed fp16 fence smoke passed.
+
+The earlier exact-image evidence belongs to predecessor commit 13a528db. It remains valid historical proof for the unchanged runtime updater and nested vLLM patch, but it is not exact-image evidence for this new commit. A new immutable image and final exact-commit runtime binding remain mandatory.
+
+The final evidence critic family was interrupted after a bounded wait and asked to return current verdicts. This produced one real blocker, one fused-proof GO, and one overall POC GO. No critic edited the worktree.
+
+## Dead Ends
+
+Adding FP16 sparse support was rejected. It would require expanding the sender dtype encoding and testing the receiver path. The proof only needs an explicit early fence.
+
+Adding a new unit test was rejected for this one-line POC correction because the user explicitly said tests were unnecessary and the direct smoke covered both branches.
+
+Changing the updater's runtime dtype failure was rejected. That guard remains necessary for callers that bypass CLI validation.
+
+Changing vLLM dtype selection was rejected. Full mode and non-delta FP16 behavior must remain unchanged.
+
+Rebuilding from the predecessor commit was rejected. The final proof must bind the exact new commit and tree.
+
+## Hints for Future Agents
+
+The supported delta dtypes are BF16 and FP32. FP16 must fail during argument validation.
+
+The new condition belongs in the existing single delta fence. Do not add a second validator or helper.
+
+The CLI still requires --update-weight-transport=nccl for the existing colocated tensor route. VLLMEngine selects sparse_ipc when update_weight_mode is delta.
+
+Full mode remains unchanged.
+
+The exact updater and nested vLLM hashes are unchanged from predecessor 13a528db. The image digest must still change because arguments.py and the commit labels changed.
+
+Read the complete note on predecessor 13a528db for the direct, full-control, fused-offset, benchmark, image, cluster, and evidence history.
+
+A fresh post-313af1fc harsh critic family is mandatory before rebuilding.
+
+Every Kubernetes command must use --context inference-dev-eu-n-04a.
+
+Resolve exact Pod UIDs before deleting superseded proof Pods.
+
+Do not push the branch or refs/notes/commits unless the user requests it.
+
+## Codebase Discoveries
+
+vLLMEngine maps args.fp16 to dtype=float16.
+
+UpdateWeightFromTensor._make_sparse_updates accepts only torch.bfloat16 and torch.float32.
+
+The previous validation fence excluded quantization and many topology variants but did not exclude the ordinary Megatron fp16 flag.
+
+Without this early fence, the failure occurs after pause_generation, flush_cache, and start_weight_update. Early rejection therefore prevents a fail-stop session for a known unsupported configuration.
+
+No silent full-weight fallback exists for a validated delta invocation.
+
+## Open Questions
+
+Will the fresh post-313af1fc critic family find another configuration that reaches a late unsupported-path failure?
+
+Will the immutable 313af1fc image build preserve the exact updater and nested vLLM hashes?
+
+Will the exact 313af1fc runtime proof reproduce direct sparse, full IPC control, and fused offset behavior?
+
+The Kubernetes proof still uses a checkpoint-backed iterator rather than a live Megatron actor.
+
+The current sender comparison remains slower end to end than full IPC for the measured two-element mutation.
