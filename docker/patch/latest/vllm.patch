@@ -364,7 +364,7 @@ diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/w
 +
 +
 +class SparseIPCWeightTransferEngine(IPCWeightTransferEngine):
-+    start_weight_update = SparseNCCLWeightTransferEngine.start_weight_update
++    start_weight_update = SparseNCCLWeightTransferEngine.finish_weight_update
 +    finish_weight_update = SparseNCCLWeightTransferEngine.finish_weight_update
 +
 +    def _load_weights(self, weights: list[tuple[str, torch.Tensor]]) -> None:
