@@ -210,3 +210,51 @@ Will the one-line snapshot reduction critic family find any hidden semantic dist
 What will the final updater source hash be?
 
 Will the corrected image and K2.6 TP=4 sparse lifecycle pass after this last cumulative reduction?
+
+## Post-Critic Simplification Attempt
+
+The post-commit critic family identified the two-line conditional snapshot publication as a possible one-line reduction. I applied the suggestion only as an uncommitted experiment:
+
+```python
+self._delta_snapshot.update(snapshots)
+```
+
+The static reasoning was that `_send_weight_chunks` returns a dictionary and `dict.update({})` is a no-op. That reasoning was incomplete because the focused test fixtures deliberately construct partial `UpdateWeightFromTensor` instances without a `_delta_snapshot` attribute. The existing conditional avoids accessing that optional state when no snapshot entries exist.
+
+## Failed Verification
+
+The exact focused command was:
+
+```text
+PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate
+```
+
+The experimental reduction produced six failures and nineteen passes. Every failure ended at `update_weight_from_tensor.py:316` with:
+
+```text
+AttributeError: 'UpdateWeightFromTensor' object has no attribute '_delta_snapshot'
+```
+
+The failing tests were:
+
+- `test_colocated_lifecycle_uses_pause_flush_and_weight_transfer_apis`
+- `test_colocated_mtp_updates_target_then_draft_from_fresh_weight_stream`
+- `test_send_via_ipc_dispatches_update_weights_from_tensor_with_version`
+- `test_send_via_ipc_dispatches_update_weights_from_tensor_coordinator_multi_gpu`
+- `test_colocated_update_waits_in_bounded_batches`
+- `test_non_leader_skips_start_finish_and_merged_rpc`
+
+## Resolution
+
+I restored the committed conditional:
+
+```python
+if snapshots:
+    self._delta_snapshot.update(snapshots)
+```
+
+No code commit was created for the rejected experiment. After restoration, the same focused command passed all twenty-five tests. Ruff, `py_compile`, `git diff --check`, and the clean-worktree check also passed. The restored updater SHA-256 is `61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3`.
+
+## Hints for Future Agents
+
+Do not remove this conditional solely because `dict.update({})` is a no-op. The receiver dictionary may be absent on deliberately partial objects when `snapshots` is empty. Any future reduction must either change that construction invariant or update all affected fixtures and callers. That broader change is not justified for this proof of concept.
