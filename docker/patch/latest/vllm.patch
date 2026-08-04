@@ -402,7 +402,7 @@ index f1b607089..6321ff45b 100644
 +        for patch in patches:
 +            SparseNCCLWeightTransferEngine._apply_patch(self, patch)
 diff --git a/vllm/distributed/weight_transfer/packed_tensor.py b/vllm/distributed/weight_transfer/packed_tensor.py
-index ce42c691f..21e0bd898 100644
+index ce42c691f..3a82e3e1b 100644
 --- a/vllm/distributed/weight_transfer/packed_tensor.py
 +++ b/vllm/distributed/weight_transfer/packed_tensor.py
 @@ -427,4 +427,6 @@ def packed_ipc_consumer(
@@ -411,6 +411,6 @@ index ce42c691f..21e0bd898 100644
 -        for name, t in unpack_tensor(packed, names, shapes, dtypes, tensor_sizes)
 +        (name, raw.clone().view(dtype).view(*shape))
 +        for name, shape, dtype, raw in zip(
-+            names, shapes, dtypes, packed.split(tensor_sizes)
++            names, shapes, dtypes, packed.split(tensor_sizes), strict=True
 +        )
      ]

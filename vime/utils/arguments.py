@@ -1609,6 +1609,8 @@ def parse_args(add_custom_arguments=None):
 def _apply_megatron_role_overrides(base_args, overrides, role):
     role_args = copy.deepcopy(base_args)
     ignored_keys = {"num_nodes", "num_gpus_per_node"}
+    if role == "actor" and "update_weight_mode" in overrides:
+        raise NotImplementedError("Actor overrides cannot change update_weight_mode")
 
     # Apply overrides from the YAML config.
     # Unspecified keys inherit from base_args via deepcopy.
@@ -1743,10 +1745,13 @@ def _validate_update_weight_args(args) -> None:
         not args.colocate
         or args.update_weight_transport != "nccl"
         or getattr(args, "rollout_num_gpus_per_engine", None) != 1
+        or getattr(args, "actor_num_nodes", 0) * getattr(args, "actor_num_gpus_per_node", 0) != 1
         or getattr(args, "enable_mtp_training", False)
         or getattr(args, "megatron_to_hf_mode", None) != "raw"
+        or getattr(args, "megatron_config_path", None)
         or getattr(args, "rollout_external", False)
         or getattr(args, "vllm_config", None)
+        or getattr(args, "vllm_quantization", None)
         or getattr(args, "prefill_num_servers", None) is not None
     ):
         raise NotImplementedError(

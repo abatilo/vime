@@ -148,8 +148,9 @@ class UpdateWeightFromTensor:
 
         if args.update_weight_mode == "delta" and (
             model_name.lower() != "qwen3_5config"
-            or (args.num_layers, args.hidden_size, args.ffn_hidden_size) != (24, 1024, 3584)
+            or (args.num_layers, args.hidden_size, args.ffn_hidden_size, args.num_attention_heads, args.num_query_groups, args.kv_channels) != (24, 1024, 3584, 8, 2, 256)
             or getattr(args, "num_experts", None)
+            or getattr(args, "vllm_quantization", None)
             or quantization_config
         ):
             raise NotImplementedError("Sparse IPC delta updates currently require dense Qwen3.5-0.8B")
@@ -203,7 +204,7 @@ class UpdateWeightFromTensor:
             colocate_engine_nums += 1
 
         self.use_distribute = len(rollout_engines) > colocate_engine_nums
-        if getattr(self.args, "update_weight_mode", "full") == "delta" and (getattr(self.args, "rollout_external", False) or self.use_distribute):
+        if getattr(self.args, "update_weight_mode", "full") == "delta" and (getattr(self.args, "rollout_external", False) or self.use_distribute or list(engine_gpu_counts) != [1]):
             raise NotImplementedError("Sparse IPC delta updates require every rollout engine to be colocated")
 
         if self.use_distribute:
@@ -270,7 +271,10 @@ class UpdateWeightFromTensor:
         """
         version++, flush caches, process buckets. Progress on rank 0.
         """
-        self.weight_version += 1
+        delta = getattr(self.args, "update_weight_mode", "full") == "delta"
+        next_weight_version = self.weight_version + 1
+        if not delta:
+            self.weight_version = next_weight_version
 
         rank = dist.get_rank()
         if rank == 0:
@@ -300,11 +304,13 @@ class UpdateWeightFromTensor:
         # vLLM #39212: exit weight-update mode.
         if self._ipc_engine is not None and rank == self._ipc_gather_src:
             ray.get(self._ipc_engine.finish_weight_update.remote())
-            if getattr(self.args, "update_weight_mode", "full") == "delta":
-                ray.get(self._ipc_engine.set_weight_version.remote(str(self.weight_version)))
+            if delta:
+                ray.get(self._ipc_engine.set_weight_version.remote(str(next_weight_version)))
         dist.barrier(group=get_gloo_group())
         if snapshots:
             self._delta_snapshot.update(snapshots)
+        if delta:
+            self.weight_version = next_weight_version
 
         if (
             not self.use_distribute
@@ -357,6 +363,8 @@ class UpdateWeightFromTensor:
         snapshots = {}
         for name, tensor in hf_named_tensors:
             flat = tensor.detach().flatten()
+            if flat.element_size() not in (2, 4):
+                raise NotImplementedError("Sparse IPC delta updates require two- or four-byte weights")
             snapshot = flat.cpu()
             previous = self._delta_snapshot.get(name)
             if previous is None:
@@ -402,7 +410,7 @@ class UpdateWeightFromTensor:
             ipc_engine=self._ipc_engine,
             ipc_gather_src=self._ipc_gather_src,
             ipc_gather_group=self._ipc_gather_group,
-            weight_version=self.weight_version if getattr(self.args, "update_weight_mode", "full") == "full" else self.weight_version - 1,
+            weight_version=self.weight_version,
         )
         all_refs.extend(refs_colocated)
 
