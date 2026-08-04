@@ -396,7 +396,6 @@ class UpdateWeightFromTensor:
                     self._delta_sizes[name.replace(source, predecessor)] for predecessor in predecessors
                 )
                 indices += offset
-                break
             updates.extend(((target, indices), (target, values)))
             snapshots[name] = snapshot
         return updates, snapshots
