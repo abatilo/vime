@@ -110,3 +110,70 @@ Will the exact c56fb324 image reproduce direct, full-control, and fused-shard be
 The proof still uses a checkpoint-backed iterator instead of a live Megatron actor.
 
 The sender's O(N) CPU comparison remains the next performance bottleneck.
+
+## Critic Review After Commit
+
+### Review Family
+
+Eight fresh read-only critics reviewed exact commit c56fb3248b826f35bc2474ce14454f760160dd93 and cumulative pr-360...c56fb324.
+
+1. Mencius the 3rd inventoried pinned parameter classes, storage wrappers, and initialization contexts.
+2. Dewey the 3rd audited te_precision_config_file and Transformer Engine recipe behavior.
+3. Newton the 3rd audited the precision validation matrix.
+4. Herschel the 3rd ran adversarial route tests.
+5. Rawls the 3rd audited minimality across the three precision predicates.
+6. Pauli the 3rd audited exact-archive and build readiness.
+7. Hegel the 3rd audited the supported BF16 route for late failures.
+8. Harvey the 3rd performed the final simplicity review.
+
+### Functional Verdict
+
+All eight critics found no reproduced or source-certain functional blocker in the narrow supported BF16 route.
+
+Dewey the 3rd confirmed te_precision_config_file changes forward autocast recipes rather than parameter storage. GB300 checks with Transformer Engine 2.16.1 kept ordinary BF16 Parameter weights under MXFP8 and NVFP4 autocast. Only fp8_model_init and FP4 parameter initialization produced wrapped parameter storage, and the current fp8_param_gather and fp4_param fences cover those routes.
+
+The final exact source still requires a fresh immutable image and runtime proof because existing evidence binds predecessor 13a528db.
+
+### Minimality Verdict
+
+Rawls the 3rd returned NO-GO on line minimality only.
+
+The three adjacent precision predicates can be replaced by one equivalent line:
+
+or any(getattr(args, name, False) for name in ("fp16", "fp8_param_gather", "fp4_param"))
+
+The critic checked 1024 missing, falsey, and truthy flag combinations. The one-line any expression preserved truthiness, lazy evaluation, missing-attribute behavior, and field order.
+
+The follow-up commit has +1/-3. The cumulative precision fence changes from three added lines to one. The cumulative branch returns from 199 additions to 197 additions, with 16 deletions relative to pr-360.
+
+No critic edited the worktree.
+
+### Confirmed Correctness
+
+1. Supported BF16 ordinary parameters pass validation.
+2. FP16 delta rejects early.
+3. FP8 parameter gather rejects early.
+4. FP4 parameter gather rejects early.
+5. Full mode remains unchanged.
+6. te_precision_config_file does not create parameter wrappers.
+7. Missing optional attributes remain compatible.
+8. The worktree remained clean.
+9. No concrete late failure remained in the accepted narrow route.
+10. No safe deletion outside the three precision lines was found.
+
+### Verification and Build Record
+
+1. The 25 focused tests passed.
+2. Ruff, Python compilation, and diff checks passed.
+3. Every one of 21 branch commits after pr-360 had all required note sections.
+4. The exact archive SHA-256 was ed93daa3bb732edd1062a0d0fac6fdf4ca4bf795ae86b4c9c82f75be86de397f.
+5. The updater SHA-256 remained 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+6. The vLLM patch SHA-256 remained d130b968e6ff944053ea1e68bfb9dd97590930286810a51e8e26c314c5ce18ca.
+7. The pinned vLLM patch reapplied cleanly.
+8. The k3-k8s builder and immutable base image remained available.
+
+### Build Gate
+
+The build gate is denied only until the two-line cumulative reduction is committed and reviewed.
+
+A new commit must replace the three explicit predicates with the one-line any expression. That commit requires its own verbose note and a final harsh critic family.
