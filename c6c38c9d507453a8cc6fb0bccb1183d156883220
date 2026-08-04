@@ -461,3 +461,7 @@ Main-agent reconciliation: no critic found a source-certain or runtime-certain d
 6. Should proof ConfigMaps become immutable or content-addressed objects?
 7. Should registry signatures or a trusted builder identity be added for stronger supply-chain claims?
 8. When the user requests it, should the branch and refs/notes/commits be pushed together?
+
+## Final Handoff Audit Correction
+
+The first final five-Pod state query used a custom-columns JSONPath filter containing ||. kubectl returned error: unrecognized character in action: U+007C |. No cluster state changed. The query was rerun with jq. It confirmed all three sidecars exited zero with zero restarts, all three vLLM containers remain running with zero restarts, and both verifier Pods succeeded with exit zero and zero restarts.
