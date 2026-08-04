@@ -1750,12 +1750,8 @@ def _validate_update_weight_args(args) -> None:
         or (getattr(args, "actor_num_nodes", None), getattr(args, "actor_num_gpus_per_node", None)) != (1, 1)
         or getattr(args, "enable_mtp_training", False)
         or getattr(args, "megatron_to_hf_mode", None) != "raw"
-        or getattr(args, "megatron_config_path", None)
-        or getattr(args, "custom_config_path", None)
-        or getattr(args, "use_fault_tolerance", False)
-        or getattr(args, "rollout_external", False)
-        or getattr(args, "vllm_config", None)
-        or getattr(args, "vllm_model_impl", "auto") not in ("auto", "vllm")
+        or any(getattr(args, name, False) for name in ("megatron_config_path", "custom_config_path", "use_fault_tolerance", "rollout_external", "vllm_config", "vllm_hf_config_path", "vllm_hf_overrides", "vllm_model_class_overrides", "vllm_revision", "vllm_code_revision"))
+        or getattr(args, "vllm_model_impl", "auto") not in ("auto", "vllm") or any(getattr(args, name, "auto") != "auto" for name in ("vllm_dtype", "vllm_load_format"))
         or any(getattr(args, name, False) for name in ("model_name", "vllm_quantization", "fp16", "fp8_param_gather", "fp4_param"))
         or getattr(args, "prefill_num_servers", None) is not None
     ):
