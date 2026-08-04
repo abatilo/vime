@@ -389,13 +389,12 @@ class UpdateWeightFromTensor:
             self._delta_sizes[name] = flat.numel()
             target = "language_model." + name if name == "lm_head.weight" else name.replace("model.language_model.", "language_model.model.", 1)
             for source, (packed, predecessors, _) in _QWEN35_PACKED_SHARDS.items():
-                if source not in name:
-                    continue
-                target = target.replace(source, packed)
-                offset = flat.numel() if source == ".linear_attn.in_proj_a." else sum(
-                    self._delta_sizes[name.replace(source, predecessor)] for predecessor in predecessors
-                )
-                indices += offset
+                if source in name:
+                    target = target.replace(source, packed)
+                    offset = flat.numel() if source == ".linear_attn.in_proj_a." else sum(
+                        self._delta_sizes[name.replace(source, predecessor)] for predecessor in predecessors
+                    )
+                    indices += offset
             updates.extend(((target, indices), (target, values)))
             snapshots[name] = snapshot
         return updates, snapshots
