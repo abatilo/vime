@@ -107,3 +107,63 @@ Will the exact 313af1fc runtime proof reproduce direct sparse, full IPC control,
 The Kubernetes proof still uses a checkpoint-backed iterator rather than a live Megatron actor.
 
 The current sender comparison remains slower end to end than full IPC for the measured two-element mutation.
+
+## Critic Review After Commit
+
+### Review Family
+
+Eight fresh read-only critics reviewed exact commit 313af1fcb3d127eda91e1b8accddb16822d2bc02 and the cumulative pr-360...313af1fc diff.
+
+1. Confucius the 2nd audited FP16, BF16, FP32, and full-mode dtype behavior.
+2. Poincare the 2nd audited every dtype and parameter representation that could reach the sparse sender.
+3. Sagan the 2nd audited one-line minimality and validation placement.
+4. Rawls the 2nd ran parent-versus-child route comparisons and regression tests.
+5. McClintock the 2nd audited partial namespaces and parsed fp16 semantics.
+6. Laplace the 2nd audited exact-archive and immutable-build readiness.
+7. Leibniz the 2nd searched the cumulative narrow route for reproducible validation holes.
+8. Socrates the 2nd performed the final simplicity and line-reduction review.
+
+### Verdict
+
+Seven critics returned GO and found no regression or defensible line reduction.
+
+Poincare the 2nd returned NO-GO with one reproducible blocker. --fp8-param-gather passes the current early fence, creates MXFP8Tensor parameters through fp8_model_init, and fails only after inference pauses. The reproduced exception was:
+
+ValueError: Attempted to make view with size=(1024,) from MXFP8 tensor with shape=(32, 32).
+
+The smallest correction is one additional condition in the existing delta fence:
+
+or getattr(args, "fp8_param_gather", False)
+
+No critic edited the worktree.
+
+### Confirmed Correctness
+
+1. Delta FP16 now rejects before actor creation and pause_generation.
+2. Delta BF16 remains accepted.
+3. The direct sender guard still accepts ordinary torch.float32 callers.
+4. Full FP16 remains accepted and continues to set vLLM dtype=float16.
+5. Full NCCL, full disk, colocated full, and non-colocated full routes remain unchanged.
+6. The new condition is evaluated only when update_weight_mode is delta.
+7. getattr preserves compatibility with partial test and helper namespaces.
+8. The one-line placement is the smallest clear FP16 correction.
+9. The updater, nested vLLM patch, actor selection, and disk implementations remained byte-identical.
+10. All 19 feature commits after pr-360 had notes.
+11. The exact commit worktree remained clean.
+
+### Verification Record
+
+1. The 25 focused tests passed with two existing warnings.
+2. A parent-versus-child matrix covered 11 route combinations and changed only colocated NCCL delta with FP16.
+3. One critic passed 107 focused argument, engine, distributed, and tensor tests.
+4. Ruff, Python compilation, and diff checks passed.
+5. The broader local suite passed 75 tests and retained the unrelated Python 3.10 HTTPError.add_note failure.
+6. The exact archive SHA-256 was fb90fc72ec266862a80a1ef2e11365780752a9259d7f253d5296cab088317d9b.
+7. The updater SHA-256 remained 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+8. The vLLM patch SHA-256 remained d130b968e6ff944053ea1e68bfb9dd97590930286810a51e8e26c314c5ce18ca.
+
+### Build Gate
+
+The build gate is denied for 313af1fc because the reproduced MXFP8 late failure violates the explicit-failure requirement.
+
+A new one-line commit must reject fp8_param_gather in the existing early delta fence. That commit requires its own note and fresh harsh critic family before an immutable image build.
