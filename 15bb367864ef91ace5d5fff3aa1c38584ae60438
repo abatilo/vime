@@ -1,0 +1,147 @@
+## Conversation
+
+The user asked for an end-to-end sparse delta weight synchronization proof of concept. The user required frequent atomic commits and a fresh family of harsh critics after every commit. The critics must focus on functional correctness and the smallest possible cumulative diff. The user explicitly accepted proof-of-concept code without committed tests or comments. Commit 46c786a1 bound converter identity to the actual checkpoint. Its post-commit family found three mutable vLLM configuration routes, a silent receiver dtype mismatch, a non-default loader route, revision drift, and a four-line validator reduction. This commit closes those concrete routes while reducing the cumulative source by four lines.
+
+## Actions
+
+1. Read the Git log with notes and the complete note on parent commit 46c786a1 before editing.
+2. Spawned eight fresh no-history, read-only critics after 46c786a1.
+3. Waited for the family to perform source, test, patch, build, and minimality checks.
+4. Collected eight eventual final reports. Banach the 3rd returned after the initial summary and its late result was appended as a correction to the parent note.
+5. Appended the full post-commit family, main-agent build checks, wording correction, and late Banach result to the Git note on 46c786a1 before editing.
+6. Closed all eight completed critic agents.
+7. Accepted Arendt the 3rd's finding that vllm_hf_config_path, vllm_hf_overrides, and vllm_model_class_overrides can change receiver architecture selection.
+8. Accepted Banach the 3rd's finding that vllm_dtype=float16 silently creates FP16 receiver storage while the sender remains BF16.
+9. Accepted Banach's finding that non-default load format and receiver revision overrides lie outside the exact proof recipe.
+10. Accepted Gauss the 3rd's exhaustive proof that five adjacent truthy predicates can become one ordered any expression.
+11. Replaced the individual megatron_config_path, custom_config_path, use_fault_tolerance, rollout_external, and vllm_config predicates with one ordered any expression.
+12. Preserved those five field names in the exact original evaluation order.
+13. Added vllm_hf_config_path, vllm_hf_overrides, vllm_model_class_overrides, vllm_revision, and vllm_code_revision to the same truthy override tuple.
+14. Kept the existing vllm_model_impl rule that accepts auto and vllm but rejects transformers and terratorch.
+15. Added a non-default receiver-storage and loader rule for vllm_dtype and vllm_load_format.
+16. Required both vllm_dtype and vllm_load_format to remain at their normal auto defaults.
+17. Kept the model_name, vllm_quantization, fp16, fp8_param_gather, and fp4_param tuple unchanged.
+18. Kept the rule inside update_weight_mode == delta so full mode remains unchanged.
+19. Put the model implementation and dtype or loader predicates on one physical line to preserve the full four-line reduction.
+20. Added no helper, abstraction, dependency, comment, committed test, updater branch, engine branch, manifest, receiver hunk, or runtime state.
+21. Ran git diff --check. It completed with no output.
+22. Confirmed the source diff was two insertions and six deletions in vime/utils/arguments.py.
+23. Ran python3.10 -m ruff check vime/utils/arguments.py. Ruff reported All checks passed.
+24. Ran python3.10 -m py_compile vime/utils/arguments.py. Compilation completed successfully.
+25. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+26. Pytest collected 25 tests and reported 25 passed, 2 warnings in 0.96 seconds.
+27. The warnings were the existing pynvml deprecation warning and missing local Megatron package warning.
+28. Ran a dedicated receiver override matrix through tests/test_megatron_argument_validation.py load_vime_arguments_module.
+29. Confirmed the default delta route is accepted.
+30. Confirmed explicit native vllm_model_impl=vllm is accepted.
+31. Confirmed each of ten truthy configuration and revision fields is rejected independently.
+32. The ten fields were megatron_config_path, custom_config_path, use_fault_tolerance, rollout_external, vllm_config, vllm_hf_config_path, vllm_hf_overrides, vllm_model_class_overrides, vllm_revision, and vllm_code_revision.
+33. Confirmed vllm_model_impl values transformers and terratorch are rejected.
+34. Confirmed vllm_dtype values float16 and bfloat16 are rejected because the proof binds receiver dtype through the canonical auto route.
+35. Confirmed vllm_load_format=dummy is rejected.
+36. Confirmed full mode still accepts a float16 receiver, dummy loader, and Hugging Face architecture override because these new constraints are delta-only.
+37. The smoke reported receiver override matrix passed: defaults/native accepted, 15 delta deviations rejected, full mode preserved.
+38. Staged only vime/utils/arguments.py.
+39. Ran git diff --cached --check. It completed with no output.
+40. Confirmed the staged diff was two insertions and six deletions in one product file.
+41. Committed with message fix: fence delta receiver configuration.
+42. The exact commit is 15bb367864ef91ace5d5fff3aa1c38584ae60438.
+43. Its exact Git tree is d240774f2e6dd1a14fb5a73e47f38c1cec162438.
+44. The new vime/utils/arguments.py SHA-256 is 3d69ceedb3a85f14bcf3038b1e469c2fb3cbc08cc8f8f670dd33430263fbeeb9.
+45. The updater remains byte-identical with SHA-256 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+46. The nested vLLM patch remains byte-identical with SHA-256 d130b968e6ff944053ea1e68bfb9dd97590930286810a51e8e26c314c5ce18ca.
+47. The cumulative diff against pr-360 is now 193 insertions and 16 deletions across six files.
+48. The cumulative file counts are 76/0 for docker/patch/latest/vllm.patch, 1/1 for actor.py, 1/1 for hf_weight_iterator_direct.py, 92/6 for update_weight_from_tensor.py, 2/2 for vllm_engine.py, and 21/6 for arguments.py.
+49. Confirmed the worktree is clean after the commit.
+50. Confirmed the branch contains 26 commits after pr-360. The current commit was the only commit missing a note before this note was attached.
+51. No image, registry object, Kubernetes object, evidence file, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+No implementation or verification command failed during this commit.
+
+The parent note initially described Banach the 3rd as incomplete because it did not return before two stop requests. Banach returned later with a complete route audit. I appended a correction to the parent note before this commit. The correction preserves both the process history and the eventual technical result.
+
+The two new any expressions are long physical lines. This is a deliberate proof-of-concept tradeoff under the user's repeated requirement to minimize changed lines. Each tuple remains explicit and ordered. Ruff accepts the lines. No helper or hidden mapping was introduced.
+
+The validator does not attempt to reject every possible Megatron or vLLM option. This commit covers the concrete silent receiver mismatches found by the critic family. The runtime proof remains limited to the canonical Qwen3.5-0.8B recipe and default receiver loader.
+
+The previous exact image and Kubernetes evidence still bind predecessor 13a528db. A fresh immutable image and proof remain mandatory after all remaining reductions.
+
+## Dead Ends
+
+Keeping five separate truthy predicates was rejected because exhaustive equivalence testing found one ordered any expression preserves behavior and removes four lines.
+
+Introducing a set or dictionary of unsupported fields was rejected because order matters for exact lookup and exception behavior.
+
+Extracting the field tuples into module constants was rejected because each has one use and would add lines and indirection.
+
+Allowing vllm_dtype=bfloat16 was rejected for this narrow proof. The canonical auto route already resolves BF16, and rejecting every explicit receiver dtype avoids another accepted configuration surface.
+
+Allowing non-auto load formats was rejected because loader behavior is outside the exact proof recipe. In particular, dummy can create receiver storage unrelated to the checkpoint before sparse mutation.
+
+Fencing every dynamic vLLM argument was rejected as a speculative policy engine. The accepted fields directly affect receiver model identity, storage dtype, loader, or revision.
+
+Adding a complete sender and receiver parameter manifest was deferred beyond this minimal proof. The exact-image proof verifies the canonical model path.
+
+Changing the receiver staging list or removing updater-side VLLM_USE_V1 setup was not bundled. Both are independent critic-proposed reductions that require separate history checks and commits.
+
+Adding a committed test was rejected because the user said committed tests were unnecessary. The existing suite and dedicated external matrix passed.
+
+## Hints for Future Agents
+
+Read this note and the complete notes on 46c786a1, 2db39dd6, c6abf702, and 1b05e40c before changing route or state fences.
+
+Keep the first any tuple ordered. Its first five fields preserve prior predicate order, followed by receiver config and revision overrides.
+
+The exact first tuple is megatron_config_path, custom_config_path, use_fault_tolerance, rollout_external, vllm_config, vllm_hf_config_path, vllm_hf_overrides, vllm_model_class_overrides, vllm_revision, and vllm_code_revision.
+
+Keep vllm_model_impl limited to auto or vllm.
+
+Keep vllm_dtype and vllm_load_format at auto for this proof.
+
+Keep model_name and parameter-representation fields in the second truthy tuple.
+
+Keep if snapshots around _delta_snapshot.update(snapshots). Its deletion breaks six full-mode tests.
+
+A fresh post-15bb3678 critic family is mandatory before evaluating the receiver or updater reductions.
+
+If the receiver staging reduction is considered, read every note mentioning preflight, staging, malformed metadata, and trusted producer first.
+
+If updater-side VLLM_USE_V1 deletion is considered, trace which process imports vLLM and whether the sender process needs the variable before removing it.
+
+The final image must archive the eventual final commit, not 15bb3678 unless no later commit survives review.
+
+Create a fresh temporary build context. Do not reuse any /tmp/vime-build-* source tree.
+
+Every Kubernetes command must include --context inference-dev-eu-n-04a.
+
+Before deleting the three predecessor proof Pods, read and record their exact current UIDs. Do not delete the unrelated preexisting vime-sparse-ipc-proof Pod.
+
+Do not push the branch or refs/notes/commits unless the user explicitly requests a push.
+
+## Codebase Discoveries
+
+VIME dynamically forwards vllm_hf_config_path, vllm_hf_overrides, vllm_model_class_overrides, vllm_revision, vllm_code_revision, vllm_dtype, and vllm_load_format when those parsed fields are present.
+
+The sparse receiver casts incoming values to the live parameter dtype. Without an early fence, a BF16 sender can silently update FP16 receiver storage.
+
+The canonical default receiver route uses auto dtype and auto loader. The proof can bind those defaults without changing full mode.
+
+Five independent truthy fences and five parameter-representation fences share the same ordered any pattern but remain separated by the model implementation and storage rules.
+
+The cumulative arguments.py diff fell from 25 additions to 21 additions while gaining seven concrete receiver constraints.
+
+## Open Questions
+
+Will the fresh post-15bb3678 critic family approve the validator rewrite and find another safe line reduction?
+
+Should the receiver apply valid pairs immediately and delete its partial staging list under the trusted-producer POC contract?
+
+Can updater-side import os and VLLM_USE_V1 setdefault be removed without changing sender imports or subprocess behavior?
+
+Will the eventual final image reproduce direct sparse, full-control, and fused packed-shard proofs?
+
+The proof still uses a checkpoint-backed iterator instead of a live Megatron actor.
+
+The sender still performs an O(N) CPU comparison to discover changed values. This comparison can dominate end-to-end latency even when the wire payload is tiny.
