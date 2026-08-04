@@ -153,3 +153,71 @@ Should a later production implementation explicitly reject or validate expert-pa
 Should the existing Python 3.10 HTTPError.add_note incompatibility be fixed in a separate task?
 
 Packed INT4 expert updates, live Megatron K2.6 integration, realistic dirty-tensor density, multi-node operation, transactional failure recovery, and durable evidence archival remain outside this correction.
+
+## Post-Commit Critic Family
+
+### Review Process
+
+Eight fresh independent read-only critics reviewed exact commit f8fc150b10c58086144febc3ca6221270f3ad342 after its note was attached and before image construction. Every critic read Git history with notes, inspected the exact commit and relevant cumulative diff, and was instructed to return GO or BLOCK with exact source evidence and the smallest correction. Critics emphasized line reduction without weakening fail-closed behavior. No critic edited a file, added a note, committed, built, pushed, or intentionally changed Kubernetes.
+
+### Reviewer Verdicts
+
+Turing the 4th, agent 019fcd7c-4377-7881-8499-e132801d782c, returned GO. Turing proved world_size_across_dp equals PP times TP times PCP times DP for the ordinary configuration and therefore equality with TP requires PP, PCP, and DP to equal one. Turing confirmed DCP and expert parallelism can pass because they reuse the TP worker set. Turing requested the more precise same-line diagnostic Sparse IPC requires PP=PCP=DP=1.
+
+Locke the 4th, agent 019fcd7c-46e8-7992-823f-1e781e4f0530, returned GO. Locke traced GPUWorker ordering and confirmed the guard runs before _weight_update_active becomes true and before update_weights can mutate tensors. All workers share the same parallel sizes, so ordinary ranks cannot disagree about the predicate. Locke confirmed pipeline parameter omission is blocked before model.get_parameter can run.
+
+Maxwell the 4th, agent 019fcd7c-4b16-7071-a4bb-f8cbce46398b, returned BLOCK on formatting only. Maxwell reconstructed all nested hunks, compiled all generated Python, and ran Ruff check successfully. Maxwell requested one blank line between start_weight_update and the finish alias because ruff-format would insert it. Maxwell also confirmed the older one-line _apply_patch call is already not ruff-format compliant.
+
+Lovelace the 4th, agent 019fcd7c-5196-71b0-b65d-c85bc6b90500, returned BLOCK on strict minimality. Lovelace found that the local config variable has only one consumer. Inlining the two self.parallel_config property reads preserves behavior and removes one generated line. Lovelace correctly required lowering the nested hunk count from 25 to 24.
+
+Zeno the 4th, agent 019fcd7c-55f6-71c2-a86c-54ec59357cbd, returned GO. Zeno confirmed TP=1 and TP=4 pass, expanded PP, PCP, or DP worlds fail, finish remains the no-op alias, and ordinary IPC and sparse NCCL remain unchanged. Zeno confirmed one corrected-image TP=4 sparse lifecycle is sufficient because this commit does not change the transfer or reload path.
+
+Darwin the 4th, agent 019fcd7c-5b93-75a0-b0db-27f12c0adac7, returned GO. Darwin confirmed no DCP fence is needed because DCP reuses TP workers without changing parameter ownership. Darwin found no source-certain reason for an unconditional expert-parallel fence. Arbitrary expert patches still require identical metadata-schedule evidence. Darwin independently identified the optional one-line config-variable reduction.
+
+Lorentz the 4th, agent 019fcd7c-6162-7711-8cdd-49ef786652e1, returned GO. Lorentz confirmed commit and tree identity, clean worktree, nested patch and generated hashes, compile, Ruff, AST smoke, exact focused test results, and accurate classification of the Python 3.10 and Transformers failures. Lorentz confirmed all 33 commits after local pr-360 have required notes. The inherited pr-360 base lacks a note, which is pre-existing metadata and not an image-build blocker.
+
+Carson the 4th, agent 019fcd7c-6682-7201-9bf4-80991b5bc716, returned GO. Carson found no PP, PCP, or DP bypass. Carson confirmed direct update requests cannot bypass the active-session requirement. Carson reiterated that malformed TP payloads can still split ranks and therefore retain the pre-existing caller-enforced Pod replacement policy.
+
+### Reconciliation
+
+The topology predicate is unanimously accepted as functionally correct.
+
+The Lovelace line reduction is accepted. The local config assignment is removed. The exact direct condition is used once.
+
+Turing's diagnostic correction is accepted. Sparse IPC requires PP=PCP=DP=1 states the exact predicate and does not imply that DCP or expert parallelism is rejected.
+
+Maxwell's blank-line request is rejected for this deliberately minimal proof branch. Earlier reviewed commits intentionally retained a one-line _apply_patch call with a same-line Ruff suppression to minimize cumulative generated lines. The required static gate is Ruff check, which passes. Applying ruff-format would already expand pre-existing accepted code. Adding one blank line only for the new method would surrender the critic-requested cumulative reduction without changing behavior or Ruff-check status.
+
+The direct condition is 98 characters before suppression. A fresh generated-source Ruff check correctly reported E501 Line too long (98 > 88). The accepted correction adds # noqa: E501 on that same physical line. This costs no generated line and matches the existing direct _apply_patch suppression.
+
+The nested hunk count changes from 25 to 24. The generated guard becomes two lines beyond the prior no-op alias rather than three.
+
+A fresh archive, complete patch apply check, patch application, Python compile, Ruff check, and exact AST behavior smoke are required before the refinement commit.
+
+### Errors & Mistakes
+
+One critic stated the repository permits the 98-character line. The generated vLLM source is checked with vLLM's 88-column Ruff rule, not VIME's much larger line-length setting. The first fresh verification of the inlined condition therefore failed with E501 Line too long (98 > 88). The same-line # noqa: E501 correction preserves the line reduction.
+
+The reviewer family took longer than expected. The final two critics were asked to stop broad exploration and return source-certain verdicts. Both then returned GO. No silent or interrupted critic was treated as approval.
+
+No critic discovered a runtime logic defect in f8fc150b.
+
+### Hints for Future Agents
+
+The child refinement commit must be reviewed by another fresh family before image construction because the user requires critics after every commit.
+
+Do not add a blank line merely to satisfy ruff-format without first reconciling the branch's established minimal nested-patch policy.
+
+Do not remove the world_size_across_dp predicate. world_size alone misses data parallelism.
+
+Do not restore the sparse NCCL start alias. It rejects TP=4.
+
+Keep the claim at a TP-only worker topology with identical cross-rank metadata schedules. DCP and expert parallelism remain unverified, not categorically rejected.
+
+### Open Questions
+
+Will the refinement critic family find any source-certain issue in the direct property expression or diagnostic?
+
+Will the corrected image reproduce the refined source hash?
+
+Will the K2.6 TP=4 sparse lifecycle pass on the refined image?
