@@ -1,0 +1,147 @@
+## Conversation
+
+The user asked for an end-to-end sparse delta weight synchronization proof of concept. The user required frequent atomic commits and a fresh family of harsh critics after every commit. The critics must focus on functional correctness and the smallest possible cumulative diff. The user explicitly accepted proof-of-concept code without committed tests or comments. Commit 15bb3678 bound receiver config, dtype, loader, and revision defaults while removing four lines. Its post-commit family found that custom sender construction, a noncanonical Megatron spec, and online receiver quantization could still create silent missing or transformed parameters. This commit binds those routes without increasing the cumulative changed-line count.
+
+## Actions
+
+1. Read the Git log with notes and the complete note on parent commit 15bb3678 before editing.
+2. Spawned eight fresh no-history, read-only critics after 15bb3678.
+3. Assigned exact-change, receiver route, sender route, cumulative minimality, receiver staging history, updater environment history, build readiness, and final signoff reviews.
+4. Waited for all eight eventual reports and requested conclusion only after an extended review period.
+5. Appended the complete reconciled critic family and variable-name correction to the Git note on 15bb3678 before modifying code.
+6. Closed all eight completed critic agents.
+7. Accepted Zeno the 3rd's detailed source trace showing vllm_quantization_config can select online receiver quantization without vllm_quantization.
+8. Resolved the conflicting Franklin the 3rd opinion conservatively because the extra quantization fence costs no physical line.
+9. Accepted Lovelace the 3rd's source trace showing custom_model_provider_path can replace the canonical sender provider.
+10. Accepted Lovelace's trace showing custom_megatron_init_path runs after normal validation and can mutate model arguments.
+11. Accepted Lovelace's finding that a noncanonical spec can omit Q/K layer-normalization parameters that the sender inventory never transmits.
+12. Inspected scripts/models/qwen3.5-0.8B.sh.
+13. Confirmed the canonical recipe uses spec values vime_plugins.models.qwen3_5 and get_qwen3_5_spec.
+14. Replaced the existing raw-mode scalar predicate with one tuple comparison that also requires the exact canonical two-element spec list.
+15. Preserved raw-mode evaluation before spec evaluation.
+16. Added custom_model_provider_path and custom_megatron_init_path to the existing ordered truthy override tuple after the two earlier custom configuration fields.
+17. Added vllm_quantization_config immediately after vllm_quantization in the existing parameter-representation tuple.
+18. Kept all constraints inside update_weight_mode == delta so full mode remains unchanged.
+19. Preserved the exact physical line count by replacing three existing lines with three new lines.
+20. Added no helper, abstraction, dependency, comment, committed test, updater branch, engine branch, manifest, receiver hunk, or runtime state.
+21. Ran rg against the canonical model recipe and argument definitions to confirm exact field names and spec values.
+22. Ran git diff --check. It completed with no output.
+23. Confirmed the source diff was three insertions and three deletions in vime/utils/arguments.py.
+24. Ran python3.10 -m ruff check vime/utils/arguments.py. Ruff reported All checks passed.
+25. Ran python3.10 -m py_compile vime/utils/arguments.py. Compilation completed successfully.
+26. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+27. Pytest collected 25 tests and reported 25 passed, 2 warnings in 0.92 seconds.
+28. The warnings were the existing pynvml deprecation warning and missing local Megatron package warning.
+29. Ran a dedicated sender binding matrix through tests/test_megatron_argument_validation.py load_vime_arguments_module.
+30. Confirmed the canonical raw mode and two-element spec route is accepted.
+31. Confirmed a different spec list is rejected.
+32. Confirmed a missing spec is rejected.
+33. Confirmed a truthy custom_model_provider_path is rejected.
+34. Confirmed a truthy custom_megatron_init_path is rejected.
+35. Confirmed a truthy vllm_quantization_config is rejected.
+36. Confirmed full mode still accepts all five deviations.
+37. The smoke reported sender binding matrix passed: canonical route accepted, five delta deviations rejected, full mode preserved.
+38. Staged only vime/utils/arguments.py.
+39. Ran git diff --cached --check. It completed with no output.
+40. Confirmed the staged diff was three insertions and three deletions in one product file.
+41. Committed with message fix: bind delta model construction.
+42. The exact commit is c89bdc81186961b84bb35870224a5b0da4a0c693.
+43. Its exact Git tree is c28d028f91c8ae5cdf30656a858baa734d599473.
+44. The new vime/utils/arguments.py SHA-256 is 77959a16a1e92ab59de9482f103d5849a1e7079f281803c5927e42d5a93e2387.
+45. The updater remains byte-identical with SHA-256 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+46. The nested vLLM patch remains byte-identical with SHA-256 d130b968e6ff944053ea1e68bfb9dd97590930286810a51e8e26c314c5ce18ca.
+47. The cumulative diff against pr-360 remains 193 insertions and 16 deletions across six files.
+48. The cumulative file counts remain 76/0 for docker/patch/latest/vllm.patch, 1/1 for actor.py, 1/1 for hf_weight_iterator_direct.py, 92/6 for update_weight_from_tensor.py, 2/2 for vllm_engine.py, and 21/6 for arguments.py.
+49. Confirmed the worktree is clean after the commit.
+50. Confirmed the branch contains 27 commits after pr-360. The current commit was the only commit missing a note before this note was attached.
+51. No image, registry object, Kubernetes object, evidence file, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+No implementation or verification command failed during this commit.
+
+The post-15bb3678 reviewers disagreed about whether vllm_quantization_config is active without vllm_quantization. Zeno traced pinned vLLM's online quantization resolver and loader path. Franklin considered it inert. The main agent chose the conservative zero-cost fence. This preserves the proof scope even if one interpretation depends on exact configuration shape.
+
+Earlier notes named VLLM_USE_V1 when discussing the updater environment reduction. The correct variable is VLLM_ALLOW_INSECURE_SERIALIZATION. The parent note now contains an explicit correction. This commit does not change either environment setting.
+
+The exact proof still does not claim a universal sender manifest for every Megatron option. This commit binds the concrete custom hooks and exact spec identified by source review. The accepted proof route is the canonical qwen3.5-0.8B.sh model construction.
+
+The previous exact image and Kubernetes evidence still bind predecessor 13a528db. A fresh immutable image and proof remain mandatory after the separate receiver reduction and its review.
+
+## Dead Ends
+
+Adding a new spec predicate line was rejected because the existing raw-mode predicate can carry both exact values in one tuple comparison.
+
+Allowing another spec with the same geometry was rejected because missing canonical parameters can remain silently stale on the receiver.
+
+Allowing custom_model_provider_path was rejected because it replaces the canonical provider before runtime parameter inventory.
+
+Allowing custom_megatron_init_path was rejected because it can mutate model arguments after normal validation.
+
+Allowing vllm_quantization_config was rejected because it can select online receiver quantization outside the sender checkpoint quantization state.
+
+Adding a complete sender and receiver manifest remains deferred. The exact canonical model construction and live proof provide the POC boundary.
+
+Deleting --use-gated-attention from the inherited model recipe was rejected because it would add a cumulative deletion outside the six-file proof diff and does not fix the route gap.
+
+Deleting updater import os and VLLM_ALLOW_INSECURE_SERIALIZATION setup was rejected because those inherited deletions increase total changed lines even though they shrink physical source.
+
+Changing the receiver staging list was not bundled. It is an independent accepted reduction that must receive its own commit and critic family.
+
+Adding a committed test was rejected because the user said committed tests were unnecessary. The existing suite and dedicated external matrix passed.
+
+## Hints for Future Agents
+
+Read this note and the complete notes on 15bb3678, 46c786a1, 2db39dd6, c6abf702, and 1b05e40c before changing route or state fences.
+
+Keep megatron_to_hf_mode and spec bound together in the exact tuple comparison.
+
+The only accepted spec is ["vime_plugins.models.qwen3_5", "get_qwen3_5_spec"].
+
+Keep custom_model_provider_path and custom_megatron_init_path in the first truthy tuple.
+
+Keep vllm_quantization_config in the second truthy tuple immediately after vllm_quantization.
+
+Keep vllm_model_impl limited to auto or vllm. Keep vllm_dtype and vllm_load_format at auto.
+
+Keep if snapshots around _delta_snapshot.update(snapshots). Its deletion breaks six full-mode tests.
+
+The receiver staging reduction has two independent ACCEPT verdicts and one additional minimality BLOCK recommending the same change. It remains limited to trusted valid input.
+
+A fresh post-c89bdc81 critic family is mandatory before modifying docker/patch/latest/vllm.patch.
+
+The updater-side VLLM_ALLOW_INSECURE_SERIALIZATION mutation is physically redundant but should remain because deleting inherited lines increases cumulative diff size.
+
+The final image must archive the eventual post-receiver commit, not c89bdc81.
+
+Create a fresh temporary build context. Do not reuse any /tmp/vime-build-* source tree.
+
+Every Kubernetes command must include --context inference-dev-eu-n-04a.
+
+Before deleting the three predecessor proof Pods, read and record their exact current UIDs. Do not delete the unrelated preexisting vime-sparse-ipc-proof Pod.
+
+Do not push the branch or refs/notes/commits unless the user explicitly requests a push.
+
+## Codebase Discoveries
+
+The canonical Qwen3.5-0.8B model script specifies vime_plugins.models.qwen3_5 and get_qwen3_5_spec.
+
+A custom model provider overrides the canonical provider, while a custom Megatron init hook can mutate arguments after standard validation.
+
+The sender iterates only runtime named parameters. A custom sender that omits a canonical parameter can leave receiver storage stale without an unknown-name error.
+
+Pinned vLLM exposes quantization_config separately from the quantization shorthand, so both require explicit delta fencing.
+
+Three route constraints fit into existing predicate lines and preserve the cumulative 193/16 diff.
+
+## Open Questions
+
+Will the fresh post-c89bdc81 critic family approve the exact route binding?
+
+Will the accepted immediate receiver application reduce the nested patch by exactly three cumulative additions after formatting?
+
+Will the eventual final image reproduce direct sparse, full-control, and fused packed-shard proofs?
+
+The proof still uses a checkpoint-backed iterator rather than a live Megatron actor. A full live actor proof remains future work beyond the authorized minimal harness.
+
+The sender still performs an O(N) CPU comparison to discover changed values. This comparison can dominate end-to-end latency even when the wire payload is tiny.
