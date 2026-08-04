@@ -36,24 +36,18 @@ from .update_weight_from_distributed import (
 )
 
 _MAX_COLOCATED_UPDATES_INFLIGHT = 4
+_AMBIGUOUS_IPC_UPDATES: list[tuple[list[ObjectRef], Any]] = []
 
 _QWEN35_PACKED_SHARDS = {
-    ".self_attn.q_proj.": (".self_attn.qkv_proj.", ()),
-    ".self_attn.k_proj.": (".self_attn.qkv_proj.", (".self_attn.q_proj.",)),
-    ".self_attn.v_proj.": (".self_attn.qkv_proj.", (".self_attn.q_proj.", ".self_attn.k_proj.")),
-    ".mlp.gate_proj.": (".mlp.gate_up_proj.", ()),
-    ".mlp.up_proj.": (".mlp.gate_up_proj.", (".mlp.gate_proj.",)),
-    ".linear_attn.in_proj_qkv.": (".linear_attn.in_proj_qkvz.", ()),
-    ".linear_attn.in_proj_z.": (".linear_attn.in_proj_qkvz.", (".linear_attn.in_proj_qkv.",)),
-    ".linear_attn.in_proj_b.": (".linear_attn.in_proj_ba.", ()),
-    ".linear_attn.in_proj_a.": (".linear_attn.in_proj_ba.", (".linear_attn.in_proj_b.",)),
-}
-
-_QWEN35_LINEAR_SHAPES = {
-    ".linear_attn.in_proj_qkv.": (6144, 1024),
-    ".linear_attn.in_proj_z.": (2048, 1024),
-    ".linear_attn.in_proj_b.": (16, 1024),
-    ".linear_attn.in_proj_a.": (16, 1024),
+    ".self_attn.q_proj.": (".self_attn.qkv_proj.", (), None),
+    ".self_attn.k_proj.": (".self_attn.qkv_proj.", (".self_attn.q_proj.",), None),
+    ".self_attn.v_proj.": (".self_attn.qkv_proj.", (".self_attn.q_proj.", ".self_attn.k_proj."), None),
+    ".mlp.gate_proj.": (".mlp.gate_up_proj.", (), None),
+    ".mlp.up_proj.": (".mlp.gate_up_proj.", (".mlp.gate_proj.",), None),
+    ".linear_attn.in_proj_qkv.": (".linear_attn.in_proj_qkvz.", (), (6144, 1024)),
+    ".linear_attn.in_proj_z.": (".linear_attn.in_proj_qkvz.", (".linear_attn.in_proj_qkv.",), (2048, 1024)),
+    ".linear_attn.in_proj_b.": (".linear_attn.in_proj_ba.", (), (16, 1024)),
+    ".linear_attn.in_proj_a.": (".linear_attn.in_proj_ba.", (".linear_attn.in_proj_b.",), (16, 1024)),
 }
 
 
@@ -373,8 +367,8 @@ class UpdateWeightFromTensor:
         updates = []
         snapshots = {}
         for name, tensor in hf_named_tensors:
-            for source, shape in _QWEN35_LINEAR_SHAPES.items():
-                if source in name:
+            for source, (_, _, shape) in _QWEN35_PACKED_SHARDS.items():
+                if shape is not None and source in name:
                     if tuple(tensor.shape) != shape:
                         raise NotImplementedError("Sparse IPC delta updates require Qwen3.5-0.8B tensor shapes")
                     break
@@ -396,7 +390,7 @@ class UpdateWeightFromTensor:
 
             self._delta_sizes[name] = flat.numel()
             target = "language_model." + name if name == "lm_head.weight" else name.replace("model.language_model.", "language_model.model.", 1)
-            for source, (packed, predecessors) in _QWEN35_PACKED_SHARDS.items():
+            for source, (packed, predecessors, _) in _QWEN35_PACKED_SHARDS.items():
                 if source not in name:
                     continue
                 target = target.replace(source, packed)
@@ -412,9 +406,13 @@ class UpdateWeightFromTensor:
     def _drain_ipc_updates(self, pending) -> None:
         if not pending:
             return
-        ray.get([ref for refs, _ in pending for ref in refs])
-        if self._ipc_gather_group is not None:
-            dist.barrier(group=self._ipc_gather_group)
+        try:
+            ray.get([ref for refs, _ in pending for ref in refs])
+            if self._ipc_gather_group is not None:
+                dist.barrier(group=self._ipc_gather_group)
+        except BaseException:
+            _AMBIGUOUS_IPC_UPDATES.extend(pending)
+            raise
         pending.clear()
         torch.cuda.ipc_collect()
 
