@@ -1,0 +1,160 @@
+## Conversation
+
+The user asked to continue the sparse CUDA IPC sidecar proof at Kimi K2.6 scale. The persistent goal requires an end-to-end K2.6-scale demonstration, selected live vLLM tensor updates without a full reload, before-and-after inference verification, and paired measurements against a full-weight reload. The user authorized the inference-dev-eu-n-04a Kubernetes cluster, the k3-k8s remote BuildKit builder, the private development registry in the default namespace, and node-local NVMe. The user requires incremental commits, an extremely verbose Git note on every commit, and a fresh family of harsh critics after every commit. Critics must prioritize functional correctness and reductions in cumulative changed lines.
+
+The preceding proof at c6c38c9d covered dense Qwen3.5-0.8B, one GPU, 320 language tensors, and two changed BF16 elements. It explicitly excluded tensor parallelism, MoE, quantization, larger models, and a total-update speedup claim. This commit addresses the first source-certain blocker to exercising the existing sparse IPC receiver on a TP=4 Kimi K2.6 INT4 engine. It does not claim that the runtime proof has completed.
+
+## Actions
+
+1. Read /Users/abatilo/.codex/skills/git-commit/SKILL.md in full before the commit workflow.
+2. Confirmed the tracking worktree is /Users/abatilo/worktrees/vime-sparse-ipc-sidecar-poc-minimal on branch abatilo/sparse-ipc-sidecar-poc.
+3. Confirmed parent commit c6c38c9d507453a8cc6fb0bccb1183d156883220 had a clean worktree.
+4. Read recent history with Git notes and inspected the complete relevant lifecycle evidence from commits 552e93ea, 34736385, 1b444638, and c6c38c9d.
+5. Used git blame on docker/patch/latest/vllm.patch lines 360-385 to identify commit 552e93ea as the origin of the SparseIPCWeightTransferEngine lifecycle aliases.
+6. Read the pinned vLLM v0.25.1 source at commit 752a3a504485790a2e8491cacbb35c137339ad34.
+7. Confirmed SparseNCCLWeightTransferEngine.start_weight_update raises NotImplementedError whenever parallel_config.world_size is not one.
+8. Confirmed SparseNCCLWeightTransferEngine.finish_weight_update is a no-op with no tensor-parallel restriction.
+9. Confirmed SparseIPCWeightTransferEngine does not create a sparse NCCL process group and does not need the sparse NCCL TP=1 startup guard.
+10. Confirmed the generic IPC receiver already routes one producer handle per physical GPU UUID.
+11. Confirmed pinned IPCWeightTransferEngine.trainer_send_weights already all-gathers and merges multi-rank CUDA IPC handles before rank zero sends the HTTP request.
+12. Ran a simplicity planning check before editing.
+13. Rejected bypassing /start_weight_update because that would bypass the public active-session protocol.
+14. Rejected a new lifecycle abstraction because the existing finish hook already provides the required no-op behavior.
+15. Replaced only SparseIPCWeightTransferEngine.start_weight_update's alias target from SparseNCCLWeightTransferEngine.start_weight_update to SparseNCCLWeightTransferEngine.finish_weight_update.
+16. Kept SparseIPCWeightTransferEngine.finish_weight_update unchanged.
+17. Preserved the generated patch line count by replacing one inserted line with one inserted line.
+18. Ran git diff --check. It passed with no output.
+19. Confirmed the commit changes one file with one insertion and one deletion.
+20. Created a fresh temporary vLLM source tree from git archive of pinned commit 752a3a504485790a2e8491cacbb35c137339ad34.
+21. Ran git apply --check for the complete docker/patch/latest/vllm.patch against that source. It passed.
+22. Applied the complete nested patch.
+23. Ran Python compilation on generated ipc_engine.py, factory.py, and packed_tensor.py. It passed.
+24. Ran Ruff on the same three generated files. Ruff reported All checks passed.
+25. Inspected the generated SparseIPCWeightTransferEngine and confirmed both lifecycle aliases resolve to SparseNCCLWeightTransferEngine.finish_weight_update.
+26. Calculated generated ipc_engine.py SHA-256 as 322e9f22c1535774fea70e5ab779cc6dd453572ff13f74df8be18ca7df7575f4.
+27. Ran the 25 focused VIME updater, argument, and server-argument tests.
+28. Pytest reported 25 passed with two existing warnings in 1.15 seconds.
+29. The warnings were the existing pynvml deprecation warning and the missing local Megatron distributed package warning.
+30. Confirmed the cumulative diff against pr-360 remains 191 insertions and 16 deletions across seven files.
+31. Calculated docker/patch/latest/vllm.patch SHA-256 as 6fd5714e057f5f18bb35430db54c1e90f1105e1966637e781e92458706e74880.
+32. Staged only docker/patch/latest/vllm.patch.
+33. Ran git diff --cached --check. It passed.
+34. Committed with message fix: allow sparse IPC across tensor ranks.
+35. The exact commit is ec7f8dca90ec6edd5bef50575a24ffd609203943.
+36. The exact Git tree is cd975a4dc43d06ca4eb01b2cd35d3f8f6ea2973f.
+37. Confirmed the worktree was clean after the commit.
+38. No Git remote, remote branch, pull request, or refs/notes/commits remote changed.
+39. Before this commit, six read-only audit agents were assigned source scaling, prior K2.6 evidence, cluster capacity, pinned vLLM support, experiment design, and build infrastructure.
+40. The build audit confirmed k3-k8s is healthy with BuildKit v0.31.2 for linux/arm64.
+41. The cluster audit confirmed free four-GPU GB300 nodes and approximately 28.17 TB free under /mnt/local on selected node s16pg1k4.
+42. Historical Git notes identified the actual INT4 artifact as s3://cwstudio/quantize/kimi-k26-source/.
+43. A live object listing verified 595,205,009,913 bytes under that prefix.
+44. The checkpoint contains 64 safetensors shards and an index that reports 208,550 tensors and 595,148,192,736 logical tensor bytes.
+45. The checkpoint config identifies KimiK25ForConditionalGeneration with a kimi_k2 text model, 61 layers, hidden size 7168, 384 routed experts, and compressed-tensors INT4 expert weights.
+46. A short-lived object audit Pod and disk audit Pod were created and deleted in the inference namespace.
+47. A model download Pod is staging the checkpoint on s16pg1k4 under /mnt/local/vime-delta-poc/models/Kimi-K2.6-INT4.
+48. A short-lived namespace-scoped secret named vime-k26-cwstudio-20260804a provides only the object-store credentials needed for staging. It must be deleted after the download completes.
+
+## Errors & Mistakes
+
+The first object audit used AWS_ENDPOINT_URL=http://cwlota.com with inference/infr-object-storage. ListObjectsV2 succeeded, but GetObject failed with botocore.exceptions.ClientError: An error occurred (Forbidden) when calling the GetObject operation: AccessDenied. This showed that the cluster's existing inference credential could enumerate the prefix but could not read the objects. No model bytes were written.
+
+The first download attempt used the correct cwstudio credentials but passed the custom endpoint without the profile's virtual-host S3 addressing configuration. The downloader failed before writing model data with botocore.exceptions.ClientError: An error occurred (PathStyleRequestNotAllowed) when calling the ListObjectsV2 operation: The path style requests are not allowed for this method, please switch to hostname-based requests. The secret was updated with a minimal AWS config containing addressing_style = virtual, and the Pod was restarted.
+
+One generated-source verification command extracted a Git archive without a .git directory and then ran git -C <archive> diff --check. Git correctly reported warning: Not a git repository. Use --no-index to compare two paths outside a working tree and printed diff usage. The earlier git apply check, patch application, Python compilation, and Ruff check had already passed. A separate command then inspected the generated class and hash successfully. The repository-level git diff --check also passed.
+
+The temporary node audit originally attempted object reads before disk reporting. The object read failed, so the process exited before printing disk capacity. A replacement read-only disk audit Pod printed the capacity and was then deleted.
+
+No source compile, Ruff, focused pytest, staging, commit, or repository whitespace check failed.
+
+## Dead Ends
+
+Skipping /start_weight_update was rejected because GPUWorker uses that lifecycle to establish the active update session. Bypassing it would test a different interface.
+
+Keeping SparseNCCLWeightTransferEngine.start_weight_update was rejected because its world-size check is specific to sparse NCCL broadcast. Sparse IPC routes per-rank CUDA IPC handles by GPU UUID and does not use that NCCL group.
+
+Adding TP-specific branching inside SparseIPCWeightTransferEngine was rejected. The IPC lifecycle has no setup at any supported tensor-parallel size.
+
+Adding a new no-op helper or two explicit no-op methods was rejected because the existing sparse finish hook has the exact required behavior and the aliases remain readable.
+
+Changing sender model fences, quantized tensor mapping, CLI validation, or checkpoint scan behavior was deferred. The K2.6 proof selects contiguous unquantized BF16 norm tensors and uses pinned vLLM's existing multi-rank IPC sender.
+
+Directly mutating packed INT4 expert storage was rejected for this first K2.6-scale proof. Checkpoint packed tensors undergo runtime repacking, so their served parameter mapping requires separate evidence.
+
+Using Kimi K3 as a size substitute was rejected after the actual Kimi K2.6 INT4 artifact was identified and read access was verified.
+
+## Hints for Future Agents
+
+Read this note and the notes on c6c38c9d, 1b444638, 34736385, and 552e93ea before changing the sparse IPC lifecycle or proof boundaries.
+
+The mandatory post-ec7f8dca critic family must complete before any derivative image build.
+
+The current c6c38c9d image does not contain this lifecycle fix. Build the next image from a fresh Git archive of ec7f8dca90ec6edd5bef50575a24ffd609203943 after critic approval.
+
+Use docker buildx build with explicit --builder k3-k8s and --platform linux/arm64. The globally selected builder is bob, not k3-k8s.
+
+The generated ipc_engine.py SHA-256 expectation is now 322e9f22c1535774fea70e5ab779cc6dd453572ff13f74df8be18ca7df7575f4.
+
+The nested patch SHA-256 expectation is now 6fd5714e057f5f18bb35430db54c1e90f1105e1966637e781e92458706e74880.
+
+The cumulative diff against pr-360 remains 191 insertions and 16 deletions. This commit does not increase cumulative changed lines.
+
+Use explicit --context inference-dev-eu-n-04a on every Kubernetes command.
+
+Selected node s16pg1k4 has four GB300 GPUs and approximately 28.17 TB free on /mnt/local. Capacity is live state and must be rechecked before the proof Pod is created.
+
+The actual K2.6 INT4 artifact is s3://cwstudio/quantize/kimi-k26-source/. Do not substitute the NVFP4 artifact or the noncanonical historical cache.
+
+The intended first targets are contiguous replicated BF16 norm parameters. Verify their exact runtime names, shapes, dtypes, pointers, and equality across all four ranks before applying a patch.
+
+Use pinned IPCWeightTransferEngine.trainer_send_weights with one producer process per GPU. Its handle merge routes by physical GPU UUID and rank zero performs the HTTP send.
+
+Keep the sidecar privileged without a GPU resource request. The vLLM container requests all four GPUs. Match sidecar devices to worker CUDA UUIDs before exporting handles.
+
+Keep both containers on the same node and mount the same memory-backed /dev/shm. CUDA IPC is node-local.
+
+Keep VLLM_ALLOW_INSECURE_SERIALIZATION=1 confined to the localhost-only proof Pod. Do not create a Service or Ingress.
+
+Delete vime-k26-cwstudio-20260804a after model staging succeeds. Do not retain object-store credentials in the namespace.
+
+Do not delete the existing c6c38c9d proof Pods until their exact UIDs and evidence have been rechecked. They are unrelated to the selected s16pg1k4 run.
+
+Do not push the branch or refs/notes/commits unless the user explicitly requests a push.
+
+## Codebase Discoveries
+
+SparseNCCLWeightTransferEngine.start_weight_update is not a generic sparse lifecycle. It contains the sparse NCCL TP=1 and PP=1 restriction.
+
+SparseNCCLWeightTransferEngine.finish_weight_update is the generic no-op lifecycle hook needed by sparse IPC.
+
+SparseIPCWeightTransferEngine already routes one CUDA IPC handle per physical GPU UUID. Tensor parallelism does not require an IPC process group inside the receiver.
+
+Pinned IPCWeightTransferEngine.trainer_send_weights already supports distributed producers. It all-gathers handle dictionaries and merges them by parameter index before rank zero sends the request.
+
+The sparse receiver applies absolute replacement values through flat index_copy_. It does not add numerical deltas.
+
+The actual K2.6 checkpoint uses KimiK25ForConditionalGeneration and a kimi_k2 text configuration. It has 61 text layers, 384 routed experts, and compressed-tensors INT4 expert weights.
+
+The checkpoint's dense attention and norm tensors remain BF16. These tensors provide an exact first target without packed-expert mapping work.
+
+The selected GB300 node has enough GPU memory for TP=4 based on the historical TP=8 H200 footprint, but the ARM64 GB300 load remains unverified until the live Pod reaches health.
+
+## Open Questions
+
+Will the post-commit critic family approve replacing the sparse NCCL start alias with its no-op finish hook?
+
+Will the derivative ARM64 image reproduce all expected source hashes?
+
+Will Kimi K2.6 INT4 load under vLLM v0.25.1 on one four-GPU GB300 node with TP=4?
+
+Which replicated BF16 runtime parameters have exact checkpoint-name identity on all four ranks?
+
+Will the public start, update, finish lifecycle now complete on all four ranks?
+
+Will sparse B and full-reload B produce matching complete target buffers and inference logprobs?
+
+What are the repeated scan, pack, transfer, apply, rank synchronization, interruption, and verified-service timings?
+
+How much faster is sparse interruption and total update than a warm full reload of the 595 GB checkpoint?
+
+Packed INT4 expert updates, visual tensors, live Megatron training, and realistic RL dirty-tensor density remain outside this first selected-tensor K2.6-scale proof.
