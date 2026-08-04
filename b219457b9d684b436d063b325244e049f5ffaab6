@@ -132,3 +132,81 @@ Will the K2.6 TP=4 sparse lifecycle pass with exact target hashes, stable pointe
 Should a later production path formalize metadata-schedule validation for expert-parallel tensors?
 
 Should the existing Python 3.10 HTTPError.add_note incompatibility be fixed in a separate task?
+
+## Post-Commit Critic Family
+
+### Review Process
+
+Six fresh independent read-only critics reviewed exact commit b219457b9d684b436d063b325244e049f5ffaab6 after its note was attached and before image construction. Every critic read Git history with notes and inspected either the exact nested patch, runtime lifecycle, topology contract, cumulative diff, regression surface, or adversarial build readiness. No critic edited a source file, added a note, committed, built an image, pushed, or intentionally changed Kubernetes.
+
+### Reviewer Verdicts
+
+Pascal the 4th, agent 019fcd8b-5c5d-75f1-95a3-f96f3ff44c7d, returned GO. Pascal confirmed the direct property expression is behavior-equivalent to f8fc150b, the suppression has no runtime effect, hunk count 24 is correct, and no smaller readable guard remains.
+
+Noether the 4th, agent 019fcd8b-58f4-7f00-aba4-e9319ccddb55, returned GO. Noether independently reconstructed all 18 nested hunks across 11 generated files, compiled all generated Python, ran Ruff 0.15.18 with caching disabled, and reproduced every expected hash and TP behavior.
+
+Gibbs the 4th, agent 019fcd8b-60c4-70b1-94ca-340efe9392f9, returned GO. Gibbs explicitly accepted the E501 suppression, missing formatting-only blank line, exact diagnostic, and direct property reads as the smallest acceptable POC form. Gibbs found no safe guard-line reduction.
+
+Aquinas the 4th, agent 019fcd8b-6679-70a0-bb44-1a5d528b1cbc, returned GO. Aquinas confirmed PP, PCP, and DP rejection, DCP and expert-parallel claim boundaries, external-launcher constraints, multi-node TP constraints, and no diagnostic overclaim.
+
+Confucius the 4th, agent 019fcd8b-6b99-7c71-b955-471669e7957e, returned BLOCK on one cumulative line outside the guard. Confucius confirmed the guard and all related checks. Confucius found that update_weights conditionally calls self._delta_snapshot.update(snapshots), while _send_weight_chunks always returns a dictionary and dict.update({}) is a no-op.
+
+Dirac the 4th, agent 019fcd8b-70fe-76e0-9bec-f2704bf0ce14, returned GO. Dirac independently reconstructed the exact generated source and hash, accepted the two-line guard as the smallest readable implementation, and approved image construction subject to the complete family reconciliation.
+
+### Reconciliation
+
+The exact b219457b topology guard is unanimously accepted. No source correction to docker/patch/latest/vllm.patch follows.
+
+The Confucius cumulative-line reduction is accepted. The relevant history was inspected with git blame and notes before editing.
+
+Commit 1b05e40c introduced the conditional publication after critics required candidate snapshots to remain local until finish_weight_update, final version publication, and the following global barrier succeed. Removing only the if snapshots branch does not move publication. self._delta_snapshot.update(snapshots) remains at the exact same post-success boundary.
+
+_send_weight_chunks is annotated to return dict[str, torch.Tensor]. It initializes snapshots to an empty dictionary, accumulates chunk snapshots into that dictionary, and returns the dictionary on its only return path.
+
+Calling dict.update with an empty dictionary changes nothing. Calling it with a nonempty dictionary preserves the existing publication. Exception behavior, finish ordering, version ordering, barrier ordering, and mutable-state ownership remain unchanged.
+
+The accepted child change replaces two lines with one line and lowers cumulative insertions from 193 to 192.
+
+The previously created disposable build context for b219457b must not be used after the child commit. A fresh archive and updated hash assertions are required.
+
+### Errors & Mistakes
+
+No critic found a nested-patch, topology, lifecycle, or static-check error.
+
+The final Noether review took longer than the other critics. Noether was asked to stop broad exploration and return source-certain evidence. Noether then returned GO with a complete independent reconstruction. No silent review was treated as approval.
+
+One earlier critic family had rejected the empty-update reduction because the branch made unchanged chunks visually explicit. This review rechecked the actual type and only return path. The conditional adds a branch but no functional distinction. Under the user's explicit cumulative-line requirement, unconditional dict.update is simpler.
+
+### Dead Ends
+
+Changing the topology guard again was rejected. All six critics approved it.
+
+Adding formatting-only lines was rejected. Ruff check passes, and the branch intentionally minimizes generated physical lines.
+
+Moving snapshot publication earlier was rejected. Only the redundant predicate is removed.
+
+Removing snapshot publication entirely was rejected. Changed values must become the next delta baseline only after complete success.
+
+Changing _send_weight_chunks return type or state ownership was rejected. The accepted one-line change uses the existing explicit dictionary contract.
+
+### Hints for Future Agents
+
+The child reduction must receive its own fresh critic family before image construction.
+
+Run the exact focused updater and argument tests after the one-line edit.
+
+Recompute updater source hash and use that new hash in the immutable Dockerfile.
+
+Discard the b219457b disposable build context. Build from the eventual child commit archive.
+
+Keep the corrected nested patch hash 887b6c2aea1aceb2c0fda95b17acbbc0e5f5868ac10a0c83d4794d2ccf34793d unless nested source changes.
+
+Do not push the branch or Git notes without explicit user instruction.
+
+### Open Questions
+
+Will the one-line snapshot reduction critic family find any hidden semantic distinction?
+
+What will the final updater source hash be?
+
+Will the corrected image and K2.6 TP=4 sparse lifecycle pass after this last cumulative reduction?
