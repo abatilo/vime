@@ -113,6 +113,7 @@ def _hf_validate_args(args, hf_config):
 
     for hf_config_name, megatron_config_name, compare_fn in [
         ("hidden_size", "hidden_size", equal),
+        ("vocab_size", "vocab_size", lambda x, y: getattr(args, "update_weight_mode", "full") != "delta" or x == y),
         ("num_attention_heads", "num_attention_heads", equal),
         ("num_hidden_layers", "num_layers", equal),
         ("intermediate_size", "ffn_hidden_size", equal),
