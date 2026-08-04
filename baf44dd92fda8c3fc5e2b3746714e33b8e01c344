@@ -1,0 +1,122 @@
+## Conversation
+
+The user asked for a speed-of-light, end-to-end sparse CUDA IPC delta proof on top of VIME PR 360. The user authorized the `inference-dev-eu-n-04a` Kubernetes cluster, the `k3-k8s` remote BuildKit builder, the private registry available to the default namespace, and node-local NVMe scratch. The user requires frequent incremental commits and a fresh family of harsh but fair critic agents after every commit. The critics must focus especially on reducing changed lines while preserving functional correctness. Comments and new tracked tests are not required for this proof of concept.
+
+Commit 5bcb1586 fixed CUDA IPC producer lifetime by rooting packed storage before any metadata can escape. Eight fresh critics then reviewed that exact commit and the cumulative diff from `pr-360`. Seven returned GO for source correctness. One returned NO-GO only because retained live evidence used the older commit 017629a8 and because the harness proves the sidecar-to-vLLM path rather than a live Megatron training actor. This commit applies only two line reductions that survived source, history, test, and live-model checks.
+
+## Actions
+
+1. Read commit 5bcb1586 with its complete Git note before editing.
+2. Spawned eight fresh read-only critic agents with separate specialties: CUDA IPC ownership, distributed flow, pinned vLLM internals, VIME compatibility, diff minimization, evidence validity, adversarial corruption, and architectural simplicity.
+3. Required every critic to inspect exact commit 5bcb1586 and the cumulative `pr-360...5bcb1586` diff.
+4. Required GO or NO-GO verdicts, exact source references, and concrete line-removal proposals.
+5. Closed every critic agent after its report completed.
+6. Appended the reconciled critic family report to the Git note on 5bcb1586 before editing.
+7. Confirmed no critic found a blocking source defect in the early owner registry, acknowledgement boundary, receiver clone-before-view path, receiver validation, or narrow runtime fences.
+8. Folded the nested linear-attention shape check into one condition.
+9. Removed the `break` after a successful matching shape because all four shape-fenced source patterns are distinct.
+10. Preserved exact checks for `(6144, 1024)`, `(2048, 1024)`, `(16, 1024)`, and `(16, 1024)`.
+11. Removed the `owner is not None` condition in `_drain_ipc_updates`.
+12. Preserved process-global owner deregistration after Ray acknowledgement and the optional slot barrier.
+13. Confirmed `_IPC_UPDATE_OWNERS.pop(id(None), None)` is a no-op for distributed-only pending entries.
+14. Confirmed no live registered tensor can have the identity of the live `None` singleton.
+15. Evaluated a critic proposal to replace dynamic fused offsets with constants and remove `_delta_sizes`.
+16. Before committing that proposal, inspected the exact checkpoint mounted at `/scratch/models/Qwen3.5-0.8B` in Pod `vime-sparse-e2e-017629a8-b` with explicit Kubernetes context `inference-dev-eu-n-04a`.
+17. Read the checkpoint text configuration. It reports hidden size 1024, intermediate size 3584, eight attention heads, two key-value heads, head dimension 256, 24 layers, and full-attention interval four.
+18. Read actual Safetensors source shapes for q, k, v, gate, up, qkv, z, b, and a projections.
+19. Found q projection shape `(4096, 1024)`, k projection shape `(512, 1024)`, and v projection shape `(512, 1024)`.
+20. Proved the proposed q-derived fixed offsets were wrong before commit.
+21. Reverted the complete uncommitted fixed-offset change.
+22. Preserved `_delta_sizes` and predecessor-based dynamic offsets exactly as implemented in the successful integrated proof.
+23. Appended a correction to the Git note on 5bcb1586 so future agents do not repeat the bad fixed-offset proposal.
+24. Read Git notes on 34736385 and e492ddcb before adjudicating argument-line reduction proposals.
+25. Preserved the actor role override fence because role overrides apply after receiver backend selection.
+26. Preserved `data.pop("custom_config_path", None)` because custom YAML can otherwise hide the path sentinel that must reject delta mode.
+27. Preserved PR 360's non-colocated disk-delta branch because deleting comparison-base code increases cumulative diff and exceeds this proof scope.
+28. Preserved the empty-snapshot guard because full-mode tests construct updater objects without `_delta_snapshot`.
+29. Ran `git diff --check`; it completed with no output.
+30. Ran Ruff on `vime/backends/megatron_utils/update_weight/update_weight_from_tensor.py`; it reported `All checks passed!`.
+31. Ran Python 3.10 compilation on the same source file; it completed successfully.
+32. Ran `/tmp/vime-sparse-e2e.WliQis/quarantine_smoke.py` with `PYTHONPATH=.`.
+33. The smoke verified early owner registration, permanent retention after lost acknowledgement, successful duplicate-owner cleanup, and the merged Qwen metadata table.
+34. The smoke reported `quarantine and merged metadata smoke passed`.
+35. Ran the 25 focused updater, argument, and backend-selection tests.
+36. Pytest reported `25 passed, 2 warnings in 0.66s`.
+37. The warnings were the existing `pynvml` deprecation and missing local Megatron package warnings.
+38. Confirmed the staged change contains exactly three insertions and six deletions in one product file.
+39. Confirmed the cumulative product diff against `pr-360` is now 198 additions and 16 deletions across six files.
+40. No nested vLLM patch, tracked test, proof harness, image, registry object, Kubernetes object, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+The critic family made a concrete model-geometry mistake. Two critics proposed fixed offsets of 2097152 for k and 2621440 for v. Those values assumed q projection shape `(2048, 1024)`. The exact checkpoint q projection shape is `(4096, 1024)`. The actual dynamic offsets are therefore 4194304 for k and 4718592 for v. The main agent initially applied the critic proposal in the worktree but did not commit it. The live checkpoint check exposed the error, and the complete fixed-offset edit was reverted before the final verification and commit.
+
+The critic reconciliation appended to 5bcb1586 initially listed fixed offsets as accepted. A later correction section in that same note explicitly supersedes only that acceptance. Future agents must read the complete note, including the correction at its end.
+
+One critic proposed unconditional `_delta_snapshot.update(snapshots)`. That proposal missed existing full-mode fixtures created with `object.__new__`, which omit `_delta_snapshot`. The guarded update remains required for historical compatibility.
+
+One critic proposed deleting the actor role override guard and reverting the custom-path sentinel. Git notes showed that both lines close reproduced configuration paths. Those proposals were rejected.
+
+The complete related three-file suite was also run during the review window. It reported 75 passes and one unchanged Python 3.10 failure where `HTTPError.add_note` is unavailable. Earlier reviewers reproduced that failure at `pr-360`, so this commit does not change it.
+
+## Dead Ends
+
+Fixed fused offsets are rejected. The coarse architecture tuple does not prove the critic's assumed full-attention q projection width. Dynamic predecessor sizes already use the actual converted tensors and passed the live full-checkpoint proof.
+
+Deleting `_delta_sizes` is rejected with the fixed-offset proposal. It is small, explicit state that avoids magic geometry constants and derives target offsets from actual source tensors.
+
+Deleting PR 360's non-colocated disk-delta selector is rejected. Those lines belong to the comparison base and deleting them would increase the branch diff.
+
+Removing the actor override fence is rejected. A later role override can otherwise select a sender mode that differs from the receiver backend chosen from base arguments.
+
+Reverting `data.pop("custom_config_path", None)` is rejected. A malicious or accidental YAML overlay can otherwise set its own path marker to null before final validation.
+
+Removing the snapshot guard is rejected. It breaks historical full-mode objects that intentionally contain no delta-only snapshot field.
+
+Removing the owner registry, acknowledgement wait, slot barrier, clone-before-view receiver path, preflight validation, one-inflight delta limit, or runtime fences remains rejected.
+
+## Hints for Future Agents
+
+The fixed-offset numbers 2097152 and 2621440 are wrong for this checkpoint. Do not reintroduce them.
+
+For the exact checkpoint, q, k, and v source shapes are `(4096, 1024)`, `(512, 1024)`, and `(512, 1024)`. Dynamic predecessor sizes produce k offset 4194304 and v offset 4718592.
+
+Keep `_delta_sizes` unless a replacement derives correct offsets from authoritative runtime tensors without adding more code or assumptions.
+
+The current shape-loop reduction is safe because only linear-attention qkv, z, b, and a patterns carry exact shape values. Their source substrings are distinct.
+
+The owner cleanup loop can receive `None` only for paths with no colocated packed owner. `pop(id(None), None)` intentionally does nothing.
+
+Read the complete Git notes on 5bcb1586, 34736385, and e492ddcb before changing ownership or argument fences.
+
+The next mandatory action is a fresh post-commit critic family for exact commit baf44dd9. Do not build the final image before that review finishes.
+
+After critic approval, build from a complete Git archive of the final commit. Replace `/root/vime` in the immutable base and apply only the reviewed factory, IPC engine, and packed-tensor vLLM hunks.
+
+Every Kubernetes command must include `--context inference-dev-eu-n-04a`.
+
+The existing ConfigMap proof driver still checks `len(updater._delta_sizes) == 320`, which remains valid because the bad fixed-offset edit was reverted.
+
+## Codebase Discoveries
+
+Qwen3.5-0.8B reports `head_dim=256` and eight attention heads, but its full-attention q projection still has 4096 output rows. Multiplying only the visible head fields did not predict the real stored projection shape.
+
+The pinned vLLM Qwen3.5 loader orders packed sources as q, k, v; gate, up; qkv, z; and b, a. Dynamic predecessor sizes preserve those exact offsets without embedding checkpoint-specific numeric constants.
+
+The existing runtime model fence is sufficient for the current dynamic algorithm but was not sufficient evidence for the rejected critic constants.
+
+The two retained reductions remove three cumulative added lines without changing the nested vLLM patch or runtime wire format.
+
+The final cumulative product diff after this commit is 198 additions and 16 deletions. The updater file contributes 94 additions and six deletions relative to `pr-360`.
+
+## Open Questions
+
+Will the mandatory post-baf44dd9 critic family approve the source for final image build?
+
+Will the exact immutable baf44dd9 image pass sparse cold, unchanged, and changed updates plus the ordinary full IPC control?
+
+Will the final timings remain close to the previous 12-byte sparse and 1504791232-byte full observations?
+
+The integrated harness proves an exact checkpoint iterator through the real updater and vLLM receiver. A later milestone may still need a live Megatron training actor if the user requires converter-level proof.
+
+The current benchmark compares sparse IPC application against full IPC application. Disk reload and process restart remain separate mechanisms and are not measured by this proof.
