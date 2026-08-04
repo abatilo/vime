@@ -138,3 +138,34 @@ Commit c44f40ab corrected packed-buffer alignment, restored full-mode tests, nar
 10. What are the cold sparse, warm unchanged sparse, warm changed sparse, and warm full IPC timings?
 11. How much time does the full CPU snapshot scan add to warm sparse synchronization?
 12. Can the old 241-line standalone proof be deleted without losing any unique reproducibility after the integrated evidence is captured?
+
+## Critic Review After Commit
+Eight fresh no-history, read-only critics reviewed exact commit 1b05e40c and cumulative pr-360...1b05e40c: Nash the 2nd, Dalton the 2nd, Aristotle the 2nd, Hooke the 2nd, Huygens the 2nd, Maxwell the 2nd, Kant the 2nd, and Popper the 2nd. Every critic was prohibited from editing files, building images, or mutating Kubernetes. All were asked for exact line reductions and a GO or NO-GO verdict.
+
+The family returned one GO for full-mode compatibility and seven NO-GO verdicts for the cumulative proof. The main agent accepted these findings:
+1. The delta attempt still increments self.weight_version before fallible work. If an attempt fails, a retry can label chunks with a version that never completed.
+2. Delta must keep self.weight_version as the last completed version. It needs a separate candidate version that commits only after finish, publication, and the final barrier.
+3. The exact Qwen3.5 geometry guard must include num_attention_heads 8, num_query_groups 2, and kv_channels 256 because conversion row ordering depends on them.
+4. The proof should reject any source tensor whose element size is not two or four bytes before choosing int16 or int32 bit comparison.
+5. The proof should reject runtime vLLM quantization as well as checkpoint quantization.
+6. The proof should reject a Megatron actor override that changes update_weight_mode after the rollout server selects its receiver backend.
+7. The proof should reject Megatron role configuration in base delta mode because those overrides are outside the audited route.
+8. The proof should be fenced to one actor rank. This removes multi-rank barrier failure propagation from the accepted proof topology and implies one colocated rollout engine.
+9. The runtime connection guard should verify the actual engine GPU-count sequence is exactly one engine with one GPU.
+10. packed_ipc_consumer should use strict zip so shortened names, shapes, dtypes, or tensor-size metadata cannot silently truncate a request.
+11. The integrated proof must record cold and warm memory behavior. One in-flight payload reduces but does not prove the memory envelope.
+12. The old 241-line backend-only proof remains the largest accepted future deletion after replacement evidence exists.
+
+The main agent rejected or deferred these findings:
+1. Changing pause_generation from keep to abort was deferred. The exact proof is synchronous and starts updates only after rollout requests complete. Existing VIME full-mode tests and behavior intentionally use pause plus prefix-cache reset. The live proof will verify no active requests before mutation.
+2. Removing the separate flush_cache call was rejected for the same reason. It is established full-mode behavior and not unique to this delta diff.
+3. Removing the one-time init_weight_transfer_engine call was rejected. It is existing PR 360 lifecycle behavior and tested shared full-mode API, even though IPC init is currently a no-op.
+4. Deleting PR 360's disabled disk-delta route and related help was rejected as out-of-scope base-code churn that increases changed lines.
+5. Duplicating every CLI invariant in the runtime constructor was rejected. The accepted additions cover actual engine counts, external placement, actor-mode mismatch, and runtime quantization while preserving one normal validation source.
+6. Fully preflighting every SparseNCCLWeightTransferEngine._apply_patch invariant was deferred. The producer is trusted and emits int32 one-dimensional indices, one-dimensional values, equal lengths, and contiguous target names. Strict metadata length validation is accepted. Full-model live proof remains the next gate.
+7. Retaining exported allocations indefinitely after an ambiguous Ray failure was rejected for this proof. The workflow is fail-stop and requires receiver replacement after ambiguous failure. It does not retry against an uncertain live receiver.
+8. Adding a tracked derivative Dockerfile was deferred. The next build will use a committed Git archive, an ephemeral Dockerfile, immutable base digest, exact source hashes, and a verbose commit-note record. This avoids permanent build-only source lines.
+9. Deleting the old standalone proof before replacement evidence exists remains deferred.
+10. Removing actor.py's redundant assertion or stale comment was deferred with the rest of the old disk-delta branch. It is base code rather than added proof complexity.
+
+The next correction commit must fix candidate version semantics, extend exact geometry and quantization fences, reject actor-rank and role-override scope, validate actual engine counts, reject unsupported element sizes, and make packed metadata reconstruction strict. It must fully apply and compile the vLLM patch, pass focused tests, and receive another fresh critic family before image build.
