@@ -1756,7 +1756,7 @@ def _validate_update_weight_args(args) -> None:
         or getattr(args, "rollout_external", False)
         or getattr(args, "vllm_config", None)
         or getattr(args, "vllm_model_impl", "auto") not in ("auto", "vllm")
-        or any(getattr(args, name, False) for name in ("vllm_quantization", "fp16", "fp8_param_gather", "fp4_param"))
+        or any(getattr(args, name, False) for name in ("model_name", "vllm_quantization", "fp16", "fp8_param_gather", "fp4_param"))
         or getattr(args, "prefill_num_servers", None) is not None
     ):
         raise NotImplementedError(
