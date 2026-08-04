@@ -145,3 +145,84 @@ Will the eventual final image reproduce direct sparse, full-control, and fused p
 The proof still uses a checkpoint-backed iterator rather than a live Megatron actor. A full live actor proof remains future work beyond the authorized minimal harness.
 
 The sender still performs an O(N) CPU comparison to discover changed values. This comparison can dominate end-to-end latency even when the wire payload is tiny.
+
+## Post-Commit Critic Family for c89bdc81
+
+The main agent spawned eight fresh, independent, read-only critics after commit c89bdc81186961b84bb35870224a5b0da4a0c693. Every critic was told to read Git history with notes, inspect the exact immutable commit against pr-360, avoid all edits and external mutations, prefer reductions in cumulative changed lines, and classify the commit as GO or BLOCK. The family was intentionally harsh. The agents took longer than expected, so the main agent sent an interrupt requesting immediate source-certain verdicts without more exploration. No critic changed a file, Git reference, image, registry object, or Kubernetes object.
+
+### Aquinas the 3rd — 019fcb77-cabb-79e3-b98e-c96f45572930 — BLOCK
+
+Aquinas audited the exact spec, custom provider, custom init, and receiver quantization fences. Aquinas confirmed that the exact spec and custom hook checks are correct and carry no removable cumulative lines.
+
+Aquinas found that vllm_quantization_config is checked by truthiness inside the tuple on vime/utils/arguments.py line 1755. The vLLM parser can produce an explicitly supplied empty dictionary from --vllm-quantization-config '{}'. vime/backends/vllm_utils/vllm_engine.py forwards every non-None vLLM value. Pinned vLLM then treats the empty dictionary as an explicit online quantization configuration and reaches a different construction or failure path. The smallest correction is to remove vllm_quantization_config from the truthy tuple and test getattr(args, "vllm_quantization_config", None) is not None on the same physical predicate line. This changes one inserted line into another inserted line and adds no cumulative changed line.
+
+Decision: ACCEPT. Delta must reject every explicitly configured receiver quantization dictionary, including an empty dictionary.
+
+### Bernoulli the 3rd — 019fcb77-cc29-7053-adca-cacd3dcb3934 — BLOCK
+
+Bernoulli audited the complete route matrix. Bernoulli found that scripts/models/qwen3.5-0.8B.sh fixes the canonical vocabulary at 248320, but vime/backends/megatron_utils/arguments.py does not compare vocabulary size with the Hugging Face config. vime/backends/megatron_utils/model_provider.py builds the sender embedding from args.padded_vocab_size. A smaller explicit sender vocabulary can therefore change sender parameter shape and leave a suffix of the larger receiver embedding stale.
+
+The smallest correction is to require args.vocab_size and args.padded_vocab_size to both equal 248320 inside an existing delta predicate line. This adds no cumulative line.
+
+Decision: ACCEPT. The proof route already binds the exact Qwen3.5-0.8B architecture and must bind its embedding shape too.
+
+### Turing the 3rd — 019fcb77-cd9a-72c0-ac37-fc874c72f064 — BLOCK on minimality
+
+Turing audited all six changed files against pr-360. Turing found no source-certain functional failure within the narrow POC. Turing found that docker/patch/latest/vllm.patch stages every SparseWeightPatch in a list and replays it in a second loop. Replacing the append with one immediate SparseNCCLWeightTransferEngine._apply_patch call and deleting the list initialization and replay loop removes three cumulative additions.
+
+Decision: ACCEPT. This is the smallest valid trusted-producer implementation.
+
+### Laplace the 3rd — 019fcb77-cf53-79a2-85d9-7dfbddd011ea — BLOCK on minimality
+
+Laplace audited canonical sender completeness. Laplace found no source-certain stale-weight route for the exact canonical raw BF16 path. Laplace independently found the same three-line receiver staging reduction.
+
+Decision: ACCEPT the reduction. No separate sender change follows from this report.
+
+### Averroes the 3rd — 019fcb77-d209-7023-83d0-3a30e6c367ab — BLOCK on minimality
+
+Averroes audited the nested receiver patch. Averroes confirmed that immediate application preserves valid-input behavior, parameter pointer stability, pair order, and repeated target order. Averroes noted that malformed later input can leave earlier mutations after the reduction. The current staging implementation is already not transactional because a later _apply_patch can fail after earlier patches were applied. The POC uses a trusted producer and fail-stop recovery.
+
+Averroes measured the exact reduction from 193 insertions and 16 deletions to 190 insertions and 16 deletions. The nested patch falls from 76 additions to 73 additions.
+
+Decision: ACCEPT. The malformed-input preflight tradeoff is explicit and in scope for the trusted POC.
+
+### Nietzsche the 3rd — 019fcb77-d783-75e3-8c05-9e96c4a3a066 — BLOCK
+
+Nietzsche audited regressions outside delta mode and partial namespaces. Nietzsche independently found the receiver staging reduction.
+
+Nietzsche also found that packed_ipc_consumer uses raw.clone().view(dtype).view(*shape). For a scalar tensor, shape is empty, so this becomes Tensor.view() and raises TypeError. This affects ordinary full IPC because packed_ipc_consumer is shared. Tensor.view(shape) accepts an empty torch.Size and restores scalar support with no added line.
+
+Nietzsche observed that the shared pause path uses mode="wait" for every mode. This changes timing for full and NCCL modes but was not classified as a correctness blocker.
+
+Decision: ACCEPT the zero-line .view(shape) correction. Record the timing observation as a known non-blocking POC behavior.
+
+### Boyle the 3rd — 019fcb77-da50-7cb0-a00e-b98c3ce1c07c — BLOCK
+
+Boyle audited build and runtime readiness. Boyle independently found the receiver staging reduction. Boyle also noted that the repository Dockerfile uses a mutable base tag and clones a public repository before checking out VIME_COMMIT. Boyle required an exact final image and runtime evidence for the eventual commit because existing Kubernetes evidence binds predecessor 13a528db.
+
+Decision: ACCEPT the operational gate. Do not change the repository Dockerfile. Build the final image from a fresh git archive of the exact final commit and an immutable verified ARM64 base digest, matching the established proof workflow.
+
+### Einstein the 3rd — 019fcb77-dd5f-74f3-9d90-588b845ea863 — BLOCK on minimality
+
+Einstein independently reconstructed the protocol, CUDA IPC ownership lifetime, synchronization, sparse payload, and receiver mutation. Einstein found the functional protocol coherent within the fenced single-GPU Qwen3.5 route. Einstein independently found the same three-line receiver staging reduction.
+
+Decision: ACCEPT the reduction. No additional protocol change follows from this report.
+
+### Main-Agent Reconciliation
+
+The critic family produced four accepted source corrections:
+
+1. Remove three cumulative receiver staging additions by applying each trusted pair immediately.
+2. Reject vllm_quantization_config whenever it is not None, including an empty dictionary.
+3. Bind vocab_size and padded_vocab_size to the canonical value 248320.
+4. Replace .view(*shape) with .view(shape) so shared packed IPC preserves scalar tensors.
+
+The first correction reduces the cumulative diff from 193 insertions and 16 deletions to 190 insertions and 16 deletions. The other three corrections replace existing inserted lines and add zero cumulative lines.
+
+The main agent independently applied the exact c89bdc81 nested patch to pinned vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34 in /tmp/vllm-c89-review.hnoknQ. Git applied factory.py, ipc_engine.py, and packed_tensor.py cleanly. Python compilation passed. The generated hashes were 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793 for factory.py, 2d988e14613c15bd2c00a6c0522dfd2de10ff7fad4c70302d0645072c7d748cc for ipc_engine.py, and 9ad38d497d6020f20f32ba6da4fcc906c110a1dd452704a162393d5df67977b7 for packed_tensor.py.
+
+The main agent independently reproduced the scalar issue with local PyTorch. tensor.view(torch.Size([])) returned a scalar shape. tensor.view(*torch.Size([])) raised TypeError with the message that view() received an invalid combination of arguments.
+
+The live builder refresh showed k3-k8s running BuildKit v0.31.2 for linux/arm64. The live cluster refresh recorded the three predecessor GPU proof Pods and their UIDs: vime-sparse-e2e-13a528db-a at 7bd8b444-0083-470a-a5f7-68a6718d0694, vime-full-ipc-e2e-13a528db-a at 655d6cc4-52df-403b-9a5f-f30bf9b611a8, and vime-sparse-packed-e2e-13a528db-a at c1fdbaf6-a153-47a6-aeef-47a3b6c8c326. The unrelated vime-sparse-ipc-proof Pod at UID 3912fc77-53ce-4019-ae4c-98c7f68d437b remains outside deletion scope.
+
+No source modification occurred before all eight critic reports were received and reconciled.
