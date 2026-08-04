@@ -1,0 +1,155 @@
+## Conversation
+
+The user asked for an end-to-end Kimi K2.6-scale sparse CUDA IPC sidecar demonstration on the authorized inference-dev-eu-n-04a Kubernetes cluster. The persistent goal requires selected live vLLM tensor replacement without a dense reload, before-and-after inference evidence, paired timings against a full checkpoint reload, a minimal local product diff, frequent commits, extremely verbose Git notes, and a fresh family of harsh line-minimizing critics after every commit.
+
+Commit ec7f8dca enabled the existing sparse IPC backend on TP=4 by replacing the inherited sparse NCCL TP=1 start guard with a no-op. The exact ec7f8dca image then completed the Kimi K2.6 TP=4 proof. A final eight-agent evidence and minimality audit found that the runtime result is valid for TP=4, PP=1, DP=1, but the public backend no longer failed closed for unsupported expanded worker topologies. Pipeline-parallel workers can omit parameters, while the sparse receiver resolves every requested name on every worker. One rank could therefore mutate before a later rank fails. The user required functional correctness and instructed the agent not to stop, so this commit adds only the smallest topology fence needed before rebuilding and repeating the sparse lifecycle.
+
+This commit does not change the demonstrated sparse data path, CUDA IPC routing, tensor replacement, checkpoint scanner, full reload control, failure policy, VIME model fences, or benchmark harness. It only changes the start-session precondition.
+
+## Actions
+
+1. Read the complete Git note on ec7f8dca and the recent annotated history before editing.
+2. Read /Users/abatilo/.codex/skills/git-commit/SKILL.md in full and followed its atomic-commit workflow.
+3. Reconciled eight independent final critics covering timing, tensor exactness, fail-stop behavior, Kubernetes identity, product minimality, Git history, claim boundaries, and end-to-end evidence.
+4. Accepted the product critic's BLOCK that the unconditional no-op also enabled unsupported pipeline, prefill-context, and data-parallel worker worlds.
+5. Rejected rollback, transaction machinery, parameter preflight, and a new topology abstraction because the defect occurs before any update session or mutation.
+6. Read pinned vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34.
+7. Read vllm/config/parallel.py and confirmed ParallelConfig.world_size is pipeline_parallel_size times tensor_parallel_size times prefill_context_parallel_size.
+8. Confirmed ParallelConfig.world_size_across_dp multiplies world_size by data_parallel_size.
+9. Confirmed equality between world_size_across_dp and tensor_parallel_size means that the worker world has no pipeline, prefill-context, or data-parallel expansion.
+10. Read vllm/distributed/weight_transfer/sparse_nccl_engine.py and confirmed its original world_size != 1 check was too strict for TP but correctly failed closed for every expanded world.
+11. Ran a simplicity planning check.
+12. Replaced the SparseIPCWeightTransferEngine.start_weight_update no-op alias with one explicit four-line method.
+13. The method assigns self.parallel_config to a local config value.
+14. The method raises NotImplementedError when config.world_size_across_dp differs from config.tensor_parallel_size.
+15. The exact error is Sparse IPC supports tensor parallelism only.
+16. The method returns normally for TP-only worker worlds, including the demonstrated TP=4 configuration.
+17. Kept finish_weight_update as the existing no-op alias.
+18. Updated the nested unified-diff hunk count from 22 to 25 added lines after the method added three generated lines relative to the alias.
+19. Created a fresh vLLM source tree from git archive of pinned commit 752a3a504485790a2e8491cacbb35c137339ad34 at /private/tmp/vime-vllm-guard.FaAAnI.
+20. Ran git apply --check for the complete nested patch. It passed.
+21. Applied the complete nested patch.
+22. Compiled generated ipc_engine.py, factory.py, and packed_tensor.py. Compilation passed.
+23. Ran Ruff on all three generated files. Ruff reported All checks passed.
+24. Calculated generated ipc_engine.py SHA-256 as bcb518460c4ed1245f226a19386bc8ef1dd961eeb8a4a006a1cbc60f97c274c7.
+25. Calculated docker/patch/latest/vllm.patch SHA-256 as 84b5138993ae8a84154ba3516f21cc094efea47c72471c2cdcf8f23ebfc65737.
+26. Parsed the exact generated start_weight_update method with Python AST.
+27. Executed that exact method in isolation against synthetic ParallelConfig values.
+28. Confirmed world_size_across_dp=4 and tensor_parallel_size=4 returns normally.
+29. Confirmed world_size_across_dp values 8 and 16 with tensor_parallel_size=4 raise the exact NotImplementedError.
+30. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+31. Pytest collected 25 tests and reported 25 passed with two existing warnings in 1.06 seconds.
+32. The warnings were the existing pynvml deprecation warning and missing local Megatron package warning.
+33. Ran git diff --check. It passed with no output.
+34. Staged only docker/patch/latest/vllm.patch.
+35. Ran git diff --cached --check. It passed with no output.
+36. Inspected the complete staged diff and stat.
+37. Committed with message fix: fence sparse IPC to tensor parallelism.
+38. The exact commit is f8fc150b10c58086144febc3ca6221270f3ad342.
+39. The exact Git tree is de01a58b5aaf1db78b657acf547378d045a1a7a2.
+40. The commit changes one tracked file with five textual insertions and two textual deletions, including the nested hunk-count edit.
+41. The generated vLLM behavior increases by three physical lines relative to ec7f8dca.
+42. The cumulative diff against local pr-360 is now 194 insertions and 16 deletions across seven files.
+43. Confirmed the worktree was clean after the commit.
+44. No image, registry object, Kubernetes proof Pod, remote branch, pull request, or remote Git-note reference changed as part of this commit.
+45. A fresh post-commit harsh critic family remains mandatory before image construction.
+
+## Errors & Mistakes
+
+The first fresh-source verification wrapper included a trap that would run rm -rf on the mktemp-created directory. The command runner rejected the complete shell command before any shell process or validation ran. The exact tool error included: rejected: rm -f style commands are not permitted. Use a safer approach. The verification was rerun without deleting the temporary directory.
+
+The first nested-patch verification after the source edit failed compilation. The method added three generated lines, but the nested hunk header still declared 22 output lines. git apply accepted only the declared hunk body and left generated ipc_engine.py truncated at raise ValueError(. Python reported: SyntaxError: '(' was never closed at line 524. The hunk count was corrected from 22 to 25. A completely fresh archive, apply check, apply, compile, and Ruff run then passed.
+
+An intentionally broader Python 3.10 test run collected 76 tests and reported 75 passed and one failed. The failure was tests/utils/test_vllm_engine.py::test_update_weights_from_disk_surfaces_http_error. Existing VIME code calls HTTPError.add_note, which is unavailable in Python 3.10, and raised AttributeError: 'HTTPError' object has no attribute 'add_note'. This commit does not touch that path. The exact 25-test historical focused suite then passed. Do not misrepresent the broader suite as green.
+
+A direct import smoke of the fresh vLLM archive failed before reaching the new method because the local environment has Transformers v4. Pinned vLLM raised: ImportError: Support for Transformers v4 is deprecated and was removed in vLLM v0.24.0. Please upgrade to Transformers v5. The exact method was therefore parsed from the generated source with AST and executed in isolation. The corrected container image will supply the pinned runtime dependencies.
+
+No corrected nested-patch compile, Ruff, exact focused pytest, AST guard smoke, Git whitespace check, staging, or commit operation failed.
+
+## Dead Ends
+
+Keeping the unconditional no-op and limiting the written claim to PP=1 was rejected. The backend is publicly registered, so unsupported topologies must fail before mutation.
+
+Restoring SparseNCCLWeightTransferEngine.start_weight_update was rejected. Its world_size != 1 test would again reject the demonstrated and valid TP=4 IPC route.
+
+Checking pipeline_parallel_size alone was rejected. It would still permit expanded prefill-context and data-parallel worker worlds.
+
+Adding separate pipeline, prefill-context, and data-parallel comparisons was rejected. world_size_across_dp already represents their product and is the narrower single invariant.
+
+Adding a helper, shared topology predicate, configuration validator, or new class was rejected. This is the first use and the check belongs at the backend session boundary.
+
+Adding rollback or transaction state was rejected. The topology check executes before the session becomes active and before any tensor can mutate.
+
+Changing the existing failure policy was rejected. Ambiguous TP update failures remain nontransactional and require caller-enforced Pod replacement.
+
+Repeating six full reload controls before this guard is committed, reviewed, and built was rejected. The guard does not alter reload or sparse transfer code.
+
+Adding a committed unit test was rejected for this proof-of-concept branch. The generated-source compile, Ruff, exact AST behavior smoke, focused suite, immutable image assertions, and K2.6 runtime rerun provide the required gate.
+
+Deleting the six earlier VIME file changes was rejected because those files preserve the prior integrated Qwen3.5 proof. They are outside this guard commit.
+
+## Hints for Future Agents
+
+Read this note and the complete note on ec7f8dca before changing SparseIPCWeightTransferEngine lifecycle behavior.
+
+The exact nested patch SHA-256 for this commit is 84b5138993ae8a84154ba3516f21cc094efea47c72471c2cdcf8f23ebfc65737.
+
+The expected generated ipc_engine.py SHA-256 is bcb518460c4ed1245f226a19386bc8ef1dd961eeb8a4a006a1cbc60f97c274c7.
+
+The exact source commit is f8fc150b10c58086144febc3ca6221270f3ad342 and tree is de01a58b5aaf1db78b657acf547378d045a1a7a2.
+
+Do not build a derivative image until a fresh post-f8fc150b critic family approves the exact commit.
+
+Build from a fresh Git archive. Use docker buildx build with explicit --builder k3-k8s and --platform linux/arm64.
+
+Every Kubernetes command must include --context inference-dev-eu-n-04a.
+
+The prior benchmark image digest sha256:752f730adb212b354279161a2e6b89613dbb3933c0258c73bbe7a7ce256b966b contains ec7f8dca, not this guard.
+
+The previous K2.6 benchmark remains valid for its exact TP=4, PP=1, DP=1 envelope, but the corrected image still needs one accepted K2.6 sparse lifecycle before final handoff.
+
+The six expensive full reload controls do not need repetition because this commit changes only the start-session topology predicate. Preserve the prior paired timing artifact and immutable image identity.
+
+The exact prior benchmark artifact remains /mnt/local/vime-delta-poc/evidence/k26-ec7f8dca/vime-k26-benchmark-ec7f8dca-a.json on node s16pg1k4 with SHA-256 8ef663a905cb80ed6a939537ba9b2d803c3c413f6d3f8f3fa38830fcd00c04bb.
+
+The fail-stop artifact was independently reread after the final critic requested it. Its SHA-256 remains 0558c6a69ef14ad36f461aa45536a567b99f15195ecb1b9f4f199f1c08fee2c3.
+
+Do not claim integrated VIME K2.6 support. The demonstrated route is a direct same-Pod external producer into patched vLLM sparse IPC.
+
+Do not call 184.709x the median pairwise speedup. It is the ratio of median total-update times. The median pairwise speedup is 186.799x.
+
+Do not call full iterator wait physical disk time. It is time blocked inside next(iterator).
+
+Do not push the branch or refs/notes/commits unless the user explicitly asks.
+
+## Codebase Discoveries
+
+SparseIPCWeightTransferEngine can support tensor-parallel worker ranks because the existing IPC sender gathers one handle per physical GPU UUID and every receiver selects its own UUID-specific handle.
+
+Pipeline-parallel ranks can omit model parameters. SparseIPCWeightTransferEngine resolves each requested parameter by name on every rank, so an expanded pipeline world can fail after earlier ranks mutate.
+
+ParallelConfig.world_size includes pipeline parallelism, tensor parallelism, and prefill context parallelism.
+
+ParallelConfig.world_size_across_dp also includes data parallelism.
+
+The equality world_size_across_dp == tensor_parallel_size is the smallest available invariant that permits TP while rejecting worker-world expansion by PP, PCP, or DP.
+
+The guard runs inside the public start_weight_update lifecycle before GPUWorker marks the session active.
+
+The receiver applies absolute replacement values at selected flat indices. Delta means that unchanged tensors and indices are omitted. It is not numerical addition.
+
+Nested patch edits require updating unified-diff hunk counts. A stale count can produce a syntactically truncated generated file even when git apply exits successfully.
+
+## Open Questions
+
+Will the fresh post-f8fc150b critic family approve the exact topology invariant and find no smaller safe implementation?
+
+Will the corrected ARM64 image reproduce nested patch and generated-source hashes?
+
+Will the K2.6 TP=4 sparse lifecycle complete on the corrected image with exact A-to-B hashes, stable PIDs and pointers, no dense loader calls, and successful inference?
+
+Should a later production implementation explicitly reject or validate expert-parallel and decode-context-parallel modes even though they do not expand world_size_across_dp beyond the TP worker set?
+
+Should the existing Python 3.10 HTTPError.add_note incompatibility be fixed in a separate task?
+
+Packed INT4 expert updates, live Megatron K2.6 integration, realistic dirty-tensor density, multi-node operation, transactional failure recovery, and durable evidence archival remain outside this correction.
