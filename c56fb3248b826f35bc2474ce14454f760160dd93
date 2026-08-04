@@ -1,0 +1,112 @@
+## Conversation
+
+The user asked for a speed-of-light, end-to-end sparse CUDA IPC delta proof. Every product edit must be committed independently, every commit must have an extremely verbose Git note, and every commit must receive a fresh family of harsh critics focused on correctness and minimizing changed lines.
+
+Commit 76778aa0 added the early FP8 parameter-gather fence found by the prior audit. Eight fresh critics reviewed that exact commit. Seven returned GO. Kuhn the 3rd returned NO-GO after reproducing an NVFP4Tensor failure under --fp4-format e2m1 and --fp4-param-gather. The parsed namespace uses fp4_param=True. This commit adds the smallest possible early rejection for that unsupported parameter representation.
+
+## Actions
+
+1. Read the complete Git note on parent commit 76778aa0 before editing.
+2. Spawned eight fresh read-only post-76778aa0 critics.
+3. Assigned dedicated parameter-wrapper, validation-order, minimality, adversarial-matrix, Transformer Engine, build, late-failure, and simplicity audits.
+4. Collected seven GO verdicts and one reproduced NO-GO.
+5. Appended the complete reconciled critic review to the Git note on 76778aa0 before editing.
+6. Inspected pinned Megatron TransformerConfig fields for fp8_param and fp4_param.
+7. Inspected pinned Megatron get_fp4_context initialization behavior.
+8. Confirmed --fp4-param-gather maps to fp4_param=True.
+9. Confirmed fp4_param creates NVFP4Tensor parameters only when FP4 mode is enabled.
+10. Confirmed the reproduced NVFP4 failure happened after rollout inference paused.
+11. Added exactly one condition to the existing delta validation fence: or getattr(args, "fp4_param", False).
+12. Added no abstraction, helper, dependency, comment, test, manifest, nested patch, actor change, or updater change.
+13. Ran an inline validation smoke through the repository's dependency-stub loader.
+14. Confirmed the supported narrow namespace passes validation.
+15. Confirmed fp16=True rejects.
+16. Confirmed fp8_param_gather=True rejects.
+17. Confirmed fp4_param=True rejects.
+18. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+19. Pytest collected 25 tests and reported 25 passed, 2 warnings in 0.94 seconds.
+20. The warnings were the existing pynvml deprecation and missing local Megatron package warnings.
+21. Ran Ruff on vime/utils/arguments.py.
+22. Ruff reported All checks passed.
+23. Ran Python 3.10 compilation on vime/utils/arguments.py.
+24. Compilation completed successfully.
+25. Ran git diff --check.
+26. Ran git diff --cached --check.
+27. Both diff checks completed with no output.
+28. Confirmed the staged diff contained one insertion in one product file.
+29. Committed with message fix: reject FP4 delta parameter gather.
+30. The exact commit is c56fb3248b826f35bc2474ce14454f760160dd93.
+31. Its Git tree is 4243241145b83d6d91a131245a633a56300d39b4.
+32. The updater remains byte-identical with SHA-256 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+33. The new arguments.py SHA-256 is 0320ce4310c5d3245d0438d609aa661d72367dce0ee43e94c0044b92efedb2ac.
+34. The cumulative product diff against pr-360 is now 199 additions and 16 deletions across six files.
+35. The worktree was clean after the commit.
+36. No registry object, Kubernetes object, evidence file, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+No command or implementation error occurred while applying and verifying this one-line fence.
+
+The NVFP4 failure was a validation defect in the parent commit, not a failure introduced by this commit. The critic reported that backup transfer remained on CPU and detach().flatten() then failed with:
+
+RecursionError: maximum recursion depth exceeded
+
+The predecessor exact-image proof remains historical evidence. It binds commit 13a528db, not this commit.
+
+## Dead Ends
+
+Adding NVFP4Tensor sparse support was rejected. It would require explicit Transformer Engine storage extraction, dequantization or exact quantized transfer semantics, comparison rules, and receiver handling.
+
+Rejecting all FP4 compute mode was not chosen. The concrete unsupported behavior is FP4 parameter storage, represented by fp4_param. FP4 compute with ordinary BF16 parameters is not proven broken.
+
+Replacing three explicit precision fences with a helper was rejected. Direct predicates are smaller and clearer at one use.
+
+Adding a committed test was rejected because the user explicitly said tests were unnecessary for this POC. The inline smoke exercises all three flags.
+
+Changing the runtime sender guard was rejected because argument validation must prevent known failures before pause_generation.
+
+## Hints for Future Agents
+
+The narrow delta route now rejects fp16, fp8_param_gather, and fp4_param before actor creation.
+
+Do not treat MXFP8Tensor or NVFP4Tensor as ordinary torch.Tensor storage.
+
+The normal supported route is BF16 with ordinary torch parameters.
+
+The late BF16 and FP32 sender guard remains defense in depth for callers that bypass CLI validation.
+
+The updater and nested vLLM patch remain unchanged from the fully proven predecessor image.
+
+A fresh post-c56fb324 critic family is mandatory before the immutable-image rebuild.
+
+That final family must explicitly inspect te_precision_config_file and any other custom precision source that can wrap parameters.
+
+The final image must archive exact commit c56fb3248b826f35bc2474ce14454f760160dd93 and label exact tree 4243241145b83d6d91a131245a633a56300d39b4.
+
+Every Kubernetes command must include --context inference-dev-eu-n-04a.
+
+Resolve exact UIDs before deleting predecessor proof Pods.
+
+Do not push the branch or refs/notes/commits unless the user requests it.
+
+## Codebase Discoveries
+
+Pinned Megatron exposes FP4 parameter storage as TransformerConfig.fp4_param.
+
+--fp4-param-gather maps to fp4_param rather than a field named fp4_param_gather.
+
+Pinned get_fp4_context distinguishes FP4 compute from FP4 parameter initialization.
+
+The existing fp8_param_gather and fp4_param fields are separate because pinned Megatron exposes different parser/config naming for those two representations.
+
+## Open Questions
+
+Does te_precision_config_file or another precision recipe create wrapped parameters without setting fp8_param_gather or fp4_param?
+
+Will the fresh post-c56fb324 parameter-representation audit authorize the exact image build?
+
+Will the exact c56fb324 image reproduce direct, full-control, and fused-shard behavior?
+
+The proof still uses a checkpoint-backed iterator instead of a live Megatron actor.
+
+The sender's O(N) CPU comparison remains the next performance bottleneck.
