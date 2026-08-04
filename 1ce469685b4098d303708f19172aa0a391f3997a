@@ -1,0 +1,137 @@
+## Conversation
+The user required a minimal end-to-end sparse CUDA IPC delta implementation with a demonstrable live vLLM proof. The user required an atomic commit for every implementation step, an extremely verbose Git note on every commit, and a fresh harsh critic family after every commit. Critics must focus on reducing cumulative changed lines while preserving functional correctness. Commit 5e803241 removed 241 superseded standalone proof lines after the integrated proof succeeded. Six fresh post-commit critics then reviewed the exact commit and cumulative product diff. Four returned GO. Two returned NO-GO because they found a historical full-mode fixture regression and an ambiguous CUDA IPC producer-lifetime risk. All six accepted a seven-line metadata simplification. This commit applies only those accepted changes.
+
+## Actions
+1. Ran six fresh post-5e803241 critics sequentially because prior large aggregate critic calls stalled.
+2. Collected and reconciled all six reports before editing.
+3. Appended the complete reconciled critic family result to the Git note on 5e803241.
+4. Reproduced the branch-introduced fixture regression with PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+5. The exact failure was AttributeError: 'types.SimpleNamespace' object has no attribute 'update_weight_mode'.
+6. Confirmed the failing fixture intentionally omits update_weight_mode and historically selects full IPC.
+7. Changed _compute_server_args to read getattr(args, "update_weight_mode", "full").
+8. Preserved sparse_ipc selection only for an explicit delta value.
+9. Preserved ipc selection for full mode and for historical argument objects without the field.
+10. Traced _send_weight_chunks, _send_hf_params, _drain_ipc_updates, Ray ObjectRefs, packed CUDA tensor ownership, receiver clone-before-view behavior, and exception unwinding.
+11. Confirmed acknowledged success retains each packed CUDA allocation until ray.get and the optional gather barrier complete.
+12. Confirmed an actor failure or lost response can make completion ambiguous while stack unwinding releases the only remaining producer-side packed tensor owner.
+13. Added module-level _AMBIGUOUS_IPC_UPDATES to retain failed pending batches until process exit.
+14. Wrapped ray.get and the optional IPC gather barrier in try-except BaseException.
+15. On any exception, copied the pending tuples into _AMBIGUOUS_IPC_UPDATES and re-raised the original exception.
+16. Kept pending.clear and torch.cuda.ipc_collect exclusively on the acknowledged success path.
+17. Added no retry, resume, session reset, or recovery state machine.
+18. Preserved the exact fail-stop contract: the update remains unfinished, generation remains paused, and the receiver Pod must be replaced.
+19. Preserved rejection of use_fault_tolerance for the exact delta route.
+20. Folded expected Qwen3.5 linear-attention shapes into _QWEN35_PACKED_SHARDS as a third tuple field.
+21. Added None for q, k, v, gate, and up entries.
+22. Kept exact shapes (6144, 1024), (2048, 1024), (16, 1024), and (16, 1024) for qkv, z, b, and a.
+23. Deleted _QWEN35_LINEAR_SHAPES and its separator line.
+24. Kept shape validation in its original early position before flattening, dtype validation, snapshot comparison, and unchanged-tensor exit.
+25. Changed the later packing loop to ignore the third tuple field.
+26. Preserved all nine ordered mappings, target names, predecessor tuples, q/k/v offsets, gate/up offsets, qkv/z offsets, and the special in_proj_a offset.
+27. Ran git diff --check. It passed.
+28. Ran Ruff on update_weight_from_tensor.py and vllm_engine.py. It returned All checks passed.
+29. Ran Python 3.10 py_compile on both files. It passed.
+30. Re-ran the previously failing targeted vLLM-engine test. It passed.
+31. Ran the 24 focused updater and argument tests. All 24 passed in 0.76 seconds.
+32. Ran the complete tests/utils/test_vllm_engine.py file.
+33. It produced 51 passes and one Python 3.10 baseline failure in test_update_weights_from_disk_surfaces_http_error.
+34. The remaining failure is AttributeError: 'HTTPError' object has no attribute 'add_note' at pre-existing vllm_engine.py line 394.
+35. Reviewer 5 and reviewer 6 independently reproduced that remaining failure at the PR 360 base and did not charge it to this branch.
+36. Wrote an ephemeral quarantine and metadata smoke under /tmp/vime-sparse-e2e.WliQis.
+37. The first standalone smoke import failed because the host environment lacks an installed Megatron package outside the repository's unit-test stubs.
+38. Changed the ephemeral smoke to enter the existing upw_vllm fixture's hermetic stub environment.
+39. Simulated ray.get raising RuntimeError("lost acknowledgement").
+40. Confirmed the exception propagated unchanged.
+41. Confirmed the original pending list remained populated.
+42. Confirmed the module-level quarantine retained the exact producer owner object.
+43. Simulated a subsequent acknowledged drain.
+44. Confirmed the successful pending list cleared and did not add another quarantine entry.
+45. Confirmed all four exact shape values remained present in the merged mapping.
+46. The corrected quarantine and metadata smoke passed.
+47. Inspected the complete unstaged diff.
+48. Confirmed this commit changes only update_weight_from_tensor.py and vllm_engine.py.
+49. Confirmed the nested vLLM patch is unchanged, so no generated vLLM source rebuild was required before commit.
+50. Confirmed the current correction has 21 insertions and 23 deletions relative to 5e803241.
+51. Confirmed the cumulative product diff against pr-360 has 204 additions and 19 deletions across six files before commit.
+52. Staged only the two intended product files.
+53. Ran git diff --cached --check. It passed.
+54. Inspected the complete staged stat and summary.
+55. Created one atomic correction commit.
+56. No tracked test, comment, proof harness, nested vLLM patch, image, registry object, Kubernetes object, evidence file, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+1. The original implementation read args.update_weight_mode directly in _compute_server_args.
+2. Normal parsed argument objects contain the field, so the live proof did not expose the regression.
+3. The historical SimpleNamespace fixture omits the field and failed with AttributeError.
+4. The focused 24-test command used before 5e803241 did not include tests/utils/test_vllm_engine.py and therefore missed the regression.
+5. Reviewer 5 found and reproduced the missing fixture coverage.
+6. The original failure path retained packed CUDA storage only through acknowledged ray.get completion.
+7. This was correct on the successful live path but unsafe after an ambiguous actor or response failure.
+8. Earlier reviewers focused on local references before the next allocation and did not require process-lifetime retention after exception unwinding.
+9. The first quarantine smoke imported production code directly and failed with ModuleNotFoundError: No module named 'megatron'.
+10. The direct host interpreter does not have the full Megatron package, while the repository tests install hermetic module stubs.
+11. Reusing the existing upw_vllm fixture environment fixed the smoke without changing tracked tests.
+12. The complete vLLM-engine test file still has one failure under Python 3.10 because BaseException.add_note is unavailable before Python 3.11.
+13. Two critics verified that remaining failure reproduces at PR 360 and is not caused by this branch.
+14. No failed smoke-only code or test fixture change was committed.
+
+## Dead Ends
+1. Changing the historical fixture to add update_weight_mode was rejected. Product code must preserve the historical full-mode default at the API boundary.
+2. Adding a logical failure-state latch was rejected. It would introduce a partial recovery state machine without preventing direct endpoint resume.
+3. Calling finish_weight_update after an ambiguous failure was rejected because the receiver may contain partial weights.
+4. Resuming generation after an ambiguous failure was rejected because serving partial weights is unsafe.
+5. Retrying against the same receiver was rejected because a lost acknowledgement does not reveal whether mutation completed.
+6. Clearing the quarantine after exception was rejected because the receiver may still be cloning the exported storage.
+7. Calling torch.cuda.ipc_collect on the failure path was rejected for the same lifetime reason.
+8. Storing ambiguous owners only on the updater instance was rejected because object destruction during unwinding could release them.
+9. Complete receiver two-pass prevalidation was deferred. Per-request atomicity cannot make a multi-request update transactional, and the exact route is fail-stop.
+10. Adding an extra CUDA synchronize was rejected because the receiver uses clone-before-view and its existing validation synchronizes relevant work.
+11. Moving shape validation into the later packing loop was rejected because unchanged tensors exit before that loop.
+12. Compressing the mapping or validation loops into dense expressions was rejected because it harms debuggability.
+13. Removing any exact-model, topology, dtype, quantization, custom-config, or fault-tolerance fence was rejected.
+14. Restoring the deleted standalone proof was rejected by all reviewers.
+
+## Hints for Future Agents
+1. Read this note and the notes on 5e803241 and 017629a8 before changing sparse IPC failure behavior.
+2. _AMBIGUOUS_IPC_UPDATES is an intentional process-lifetime leak only after ambiguous failure.
+3. Do not clear it unless the receiver is proven dead and no process can open or consume those CUDA IPC handles.
+4. The exact proof remains fail-stop. Replace the receiver Pod after any ambiguous failure.
+5. Do not add same-receiver retry or resume without transactional receiver semantics.
+6. Keep pending.clear and torch.cuda.ipc_collect on the acknowledged success path only.
+7. Keep shape validation before flattening and the unchanged-tensor continue.
+8. Keep all nine _QWEN35_PACKED_SHARDS entries in their current order.
+9. The third tuple field is an optional exact source shape.
+10. Keep the special in_proj_a offset. It uses flat.numel because the exact b and a source shapes are equal.
+11. Missing update_weight_mode must continue to select ordinary ipc.
+12. An explicit delta value must select sparse_ipc.
+13. The 24 focused updater and argument tests pass.
+14. The targeted historical _compute_server_args fixture passes.
+15. One complete vLLM-engine test remains a known Python 3.10 base failure involving BaseException.add_note.
+16. The mandatory fresh post-commit critic family must run before any further source edit or image build.
+17. The final derivative image must be rebuilt from the new exact commit because /root/vime source changed.
+18. The nested vLLM generated hashes should remain unchanged.
+19. Re-run the live integrated sparse proof from the final immutable image after critic approval.
+20. A full IPC rerun is optional unless a critic finds that success-path equivalence is uncertain. The new changes affect default argument compatibility, failure retention, and metadata representation.
+21. Use explicit Kubernetes context inference-dev-eu-n-04a for every command.
+22. Do not push the branch or refs/notes/commits without explicit user instruction.
+
+## Codebase Discoveries
+1. _compute_server_args is called by historical tests and utility surfaces that can supply partial argument objects.
+2. Missing update_weight_mode semantically means the pre-feature full IPC behavior.
+3. A Ray ObjectRef does not itself retain the sender's packed CUDA tensor allocation.
+4. The pending tuple's second item is the explicit long-lived CUDA owner returned by _send_hf_params.
+5. Successful ray.get acknowledgement plus the optional gather barrier defines the safe release boundary.
+6. A lost acknowledgement makes receiver completion ambiguous even when the sender process remains alive.
+7. A module-level list is the smallest explicit root that survives updater object destruction and retains storage until process exit.
+8. The four exact linear-attention shape keys are a strict subset of the nine packed-shard keys.
+9. One ordered mapping can therefore hold packed target, predecessor names, and optional expected shape without changing lookup order.
+10. The existing focused updater tests do not directly exercise every _make_sparse_updates mapping, so the ephemeral smoke and prior live proof remain relevant evidence.
+11. The full tests/utils/test_vllm_engine.py file provides broader compatibility coverage than the earlier single lifecycle test.
+
+## Open Questions
+1. Will the mandatory post-commit critic family approve the process-lifetime quarantine and metadata merge?
+2. Will any critic find a smaller equally explicit way to retain ambiguous owners?
+3. Will the final immutable derivative image preserve all expected vLLM generated hashes?
+4. Will the final live sparse proof reproduce cold, unchanged, and two-element changed success from the exact new commit?
+5. Should a later production implementation expose an explicit receiver quarantine or replacement signal to an external controller?
+6. Should receiver-side full transaction support be considered if same-Pod retry or resume becomes a requirement?
