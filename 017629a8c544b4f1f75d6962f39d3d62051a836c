@@ -85,3 +85,189 @@ None.
 5. No further branch-relative line reduction was confirmed safe before build.
 6. One critic noted older index metadata is technically optional, but deleting base PR 360 lines would increase the cumulative changed-line count. That proposal was rejected.
 7. The 241-line standalone proof remains until integrated replacement evidence succeeds.
+
+## Live Integrated Proof After Critic Approval
+
+### Conversation
+The user required a perfectly demonstrable end-to-end delta implementation, the smallest possible proof-of-concept diff, frequent commits, verbose Git notes, and a fresh harsh critic family after every commit. The user authorized the inference-dev-eu-n-04a Kubernetes cluster, the k3-k8s remote ARM64 BuildKit builder, the default-namespace private registry, and node-local NVMe scratch. The user specifically wanted to know whether selective tensor updates save time inside the actual vLLM reload, rather than merely changing how a full checkpoint reaches the server.
+
+### Immutable Build
+1. Regenerated the complete build context from exact commit 017629a8c544b4f1f75d6962f39d3d62051a836c after eight critics approved that commit.
+2. Used remote builder k3-k8s and platform linux/arm64.
+3. Used immutable base image cw598e.registry.cwcr.cloud/dev/abatilo/vime-delta-poc@sha256:13a921347ded406727454e8c32760d847aae9b1ea16b5ca104c9c50b4546f0a0.
+4. Replaced /root/vime with a complete Git archive from commit 017629a8.
+5. Applied only the factory.py, ipc_engine.py, and packed_tensor.py hunks from the nested vLLM patch.
+6. Verified factory.py SHA-256 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793 inside the image.
+7. Verified ipc_engine.py SHA-256 2d988e14613c15bd2c00a6c0522dfd2de10ff7fad4c70302d0645072c7d748cc inside the image.
+8. Verified packed_tensor.py SHA-256 9ad38d497d6020f20f32ba6da4fcc906c110a1dd452704a162393d5df67977b7 inside the image.
+9. Published tag cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-e2e:017629a8.
+10. The immutable OCI index digest is sha256:e3234b2b27fbf0e1038fdb36e1ae96f0c55c7175724f870fb382d461155803ed.
+11. The ARM64 manifest digest is sha256:5b0b9a5aabbd12c812a9e60dc9b0a77923fc5ebc8edff155a4e69d8b0a06b32f.
+12. The image config digest is sha256:613d52c2b4352ee9c808e1522583b8bccc405e4a1c1b40ea74a28f5882ac33c5.
+13. BuildKit provenance records exact revision 017629a8c544b4f1f75d6962f39d3d62051a836c and the immutable base digest.
+
+### Integrated Harness
+1. Used an ephemeral two-container Pod harness in /tmp/vime-sparse-e2e.WliQis.
+2. The vLLM container and privileged sender sidecar shared /dev/shm but used distinct PID namespaces.
+3. The vLLM container requested one physical GPU. The sidecar selected that same physical GPU by CUDA UUID.
+4. Both containers used the immutable image index digest sha256:e3234b2b27fbf0e1038fdb36e1ae96f0c55c7175724f870fb382d461155803ed.
+5. The harness used vLLM 0.25.1, Qwen3.5-0.8B, BF16, eager execution, one engine, and one GPU.
+6. The harness exercised the real VIME UpdateWeightFromTensor.update_weights method through a real Ray actor adapter and vLLM HTTP endpoints.
+7. The harness asserted exactly 320 source checkpoint tensors, 752,393,024 elements, and 1,504,791,232 logical value bytes on every pass.
+8. The checkpoint file SHA-256 is 04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696.
+9. The checkpoint file size is 1,746,942,600 bytes.
+10. The worker extension SHA-256 is 8bfa847f41b24f4bd4cc96324a533d7612fe69c535ad9eb43f78bbd37c5feef7.
+11. The successful proof driver SHA-256 is 0f2275139c7249e1b8027250e3719360e05d39d165db579867ce3bb43562d6bf.
+12. The exact updater source SHA-256 in both successful sidecars is f0fef4a513f179d3e8acc9787a3f5f25ee050f74ed869868abc45e0970d1e61d.
+13. The changed pass modified element zero in two separate BF16 normalization tensors by +0.125.
+14. The changed sparse payload sizes were [4, 2, 4, 2]. This exercised the second int32 index slice at packed byte offset six.
+15. Every pass generated the exact answer: The capital of France is **Paris**.
+
+### Failed Sparse Attempt and Fail-Stop Replacement
+1. Created ConfigMap vime-sparse-e2e-8af4f92b with UID 500ade4c-6d87-406c-a5ca-21eb8d28eefe.
+2. Created Pod vime-sparse-e2e-017629a8-a with UID 9d0f2ebe-f204-4df8-b351-bfa1bec5836e on node s3prn9j4.
+3. vLLM loaded SparseIPCWeightTransferEngine and the sidecar reached the memory monitor before the cold update.
+4. The driver stopped with RuntimeError: NVML did not find 7580574a-8b61-20cd-913b-87092e283fad.
+5. PyTorch exposed the bare UUID, while pynvml exposed GPU-7580574a-8b61-20cd-913b-87092e283fad.
+6. vLLM logs showed generation, collective_rpc, and init_weight_transfer_engine calls, but no start_weight_update request.
+7. Therefore no weight transfer started and the receiver did not enter an ambiguous update state.
+8. The proof policy still required replacement after any FAIL_STOP result.
+9. Confirmed the Pod UID before deletion, deleted only vime-sparse-e2e-017629a8-a, and confirmed its absence.
+10. Changed one ephemeral harness line to compare uuid.removeprefix("GPU-") with the CUDA UUID.
+11. Ran Python 3.10 py_compile and Ruff on both harness files. Both checks passed.
+12. No tracked repository source changed for this harness-only correction.
+
+### Successful Sparse Delta Proof
+1. Created ConfigMap vime-sparse-e2e-0f227513 with UID 2179db1f-7469-4bca-a4c9-7a77f2537f7c.
+2. Created Pod vime-sparse-e2e-017629a8-b with UID a55ea7d2-2cef-4765-a9b2-8ab307d418cb on node s3prn9j4.
+3. Both runtime imageID fields equal the immutable index digest sha256:e3234b2b27fbf0e1038fdb36e1ae96f0c55c7175724f870fb382d461155803ed.
+4. The sidecar exited with code zero and no restart. The vLLM container remained healthy.
+5. The worker used CUDA UUID 7580574a-8b61-20cd-913b-87092e283fad on cuda:0.
+6. The sidecar selected the same UUID on its cuda:2 view.
+7. The worker PID namespace was pid:[4026549389].
+8. The sidecar PID namespace was pid:[4026549392].
+9. The backend was SparseIPCWeightTransferEngine and retained model identity across every pass.
+10. The two selected vLLM parameter data_ptr values remained 264212393646592 and 264212393648640 before, during, and after every update.
+11. The cold pass scanned all 320 tensors and sent nine update requests.
+12. The cold pass emitted 4,514,363,328 packed bytes because every value required a four-byte int32 index plus its BF16 or FP32 value.
+13. The cold pass completed UpdateWeightFromTensor.update_weights in 3,225.676 ms.
+14. The cold receiver update calls took 1,676.689 ms in total.
+15. The cold sidecar peak torch allocation was 3,053,453,312 bytes.
+16. The cold exact-GPU used-memory increase was 5,196,742,656 bytes.
+17. The unchanged pass scanned all 320 tensors, detected zero changed elements, and sent zero update requests.
+18. The unchanged pass emitted zero packed bytes.
+19. The unchanged pass completed UpdateWeightFromTensor.update_weights in 886.725 ms.
+20. The unchanged sparse scan took 607.113 ms.
+21. The changed pass scanned all 320 tensors and detected exactly two changed elements.
+22. The changed pass sent one update request containing exactly 12 packed bytes.
+23. The changed receiver update call took 5.752 ms.
+24. The changed pass completed UpdateWeightFromTensor.update_weights in 5,246.042 ms.
+25. The changed sparse scan took 4,320.596 ms.
+26. The changed sidecar peak torch allocation was 509,607,936 bytes.
+27. The exact-GPU used-memory increase was zero during the changed pass.
+28. Versions advanced successfully from one through three.
+29. The cold and unchanged passes preserved both selected values.
+30. The changed pass modified both selected values by the exact expected BF16 operation.
+31. Generation succeeded before synchronization and after every successful synchronization.
+32. The complete sparse evidence file is /mnt/local/vime-delta-poc/evidence/vime-sparse-e2e-017629a8-b.json on node s3prn9j4.
+33. The sparse evidence file has 91,748 bytes and SHA-256 567215e831e9ac99a2bcd54d6c932ad1ea5f25c1e85d98f7eaa9cdfe16be4a6d.
+
+### Successful Full IPC Control
+1. Created Pod vime-full-ipc-e2e-017629a8-a with UID e73ac52b-1058-446b-8982-8f4cde871e32 on node s3prn9j4.
+2. Both runtime imageID fields equal the immutable index digest sha256:e3234b2b27fbf0e1038fdb36e1ae96f0c55c7175724f870fb382d461155803ed.
+3. The sidecar exited with code zero and no restart. The vLLM container remained healthy.
+4. The worker used CUDA UUID e586ad60-f6fa-aef5-b814-789d34e2458e on cuda:0.
+5. The sidecar selected the same UUID on its cuda:1 view.
+6. The worker PID namespace was pid:[4026549469].
+7. The sidecar PID namespace was pid:[4026549472].
+8. The backend was IPCWeightTransferEngine and retained model identity across every pass.
+9. Both selected vLLM parameter data_ptr values remained stable before, during, and after every update.
+10. Every full pass sent nine update requests and all 1,504,791,232 logical value bytes.
+11. The cold full pass completed UpdateWeightFromTensor.update_weights in 606.541 ms.
+12. The cold full receiver update calls took 106.781 ms.
+13. The unchanged full pass completed UpdateWeightFromTensor.update_weights in 612.080 ms.
+14. The unchanged full receiver update calls took 106.287 ms.
+15. The changed full pass completed UpdateWeightFromTensor.update_weights in 1,956.203 ms.
+16. The changed full receiver update calls took 108.990 ms.
+17. The changed full checkpoint load took 1,868.070 ms.
+18. The changed full sidecar peak torch allocation was 1,007,844,352 bytes.
+19. The changed exact-GPU used-memory increase was 98,566,144 bytes.
+20. Versions advanced successfully from one through three.
+21. The cold and unchanged passes preserved both selected values.
+22. The changed pass modified both selected values by the exact expected BF16 operation.
+23. Generation succeeded before synchronization and after every successful synchronization.
+24. The complete full evidence file is /mnt/local/vime-delta-poc/evidence/vime-full-ipc-e2e-017629a8-a.json on node s3prn9j4.
+25. The full evidence file has 123,834 bytes and SHA-256 b8968b2b6bcdc871a8719810a1e18767f68aff312574017709b62771ecf63b6e.
+
+### Evidence Verification
+1. Created one-shot Pod vime-evidence-verify-017629a8 with UID cd454e5f-ad9d-48a0-bec6-5a204052eeda on node s3prn9j4.
+2. The verifier mounted /mnt/local/vime-delta-poc/evidence read-only.
+3. The verifier used the same immutable image digest.
+4. The verifier parsed both JSON files and exited with code zero.
+5. Canonical hashes computed from the sidecar logs match the on-disk file hashes exactly.
+
+### Comparison and Interpretation
+1. The sparse changed pass reduced the receiver payload from 1,504,791,232 bytes to 12 packed bytes.
+2. This is a 125,399,269.3-fold payload reduction for the selected two-element mutation.
+3. The sparse changed vLLM receiver call took 5.752 ms, compared with 108.990 ms for full IPC.
+4. This is an 18.95-fold reduction in measured vLLM receiver update time.
+5. The proof therefore confirms selective in-place vLLM tensor mutation. It does not perform a full reload under the sparse path.
+6. The complete sparse update took 5,246.042 ms, compared with 1,956.203 ms for the complete full update.
+7. The current CPU snapshot and comparison path made this tiny-model changed pass 2.68 times slower end to end.
+8. The unchanged sparse pass also took 886.725 ms, compared with 612.080 ms for full IPC.
+9. The current proof optimizes transfer volume and vLLM mutation time, but it does not yet optimize sender-side change detection.
+10. Larger-model benchmarking can determine where receiver savings exceed CPU scan cost.
+11. A faster production path should avoid re-reading and comparing every checkpoint value when the trainer already knows which tensors changed.
+
+### Errors and Mistakes During Live Verification
+1. The first sparse harness compared NVML and PyTorch UUID strings without normalizing the NVML GPU- prefix.
+2. The exact failure was RuntimeError: NVML did not find 7580574a-8b61-20cd-913b-87092e283fad.
+3. The failed receiver was replaced even though start_weight_update had not run.
+4. The host does not provide python3.12. The first harness validation returned zsh:2: command not found: python3.12.
+5. Re-running with python3.10 passed py_compile and Ruff.
+6. One kubectl JSONPath probe used unsupported if syntax and printed an unrecognized identifier error.
+7. A later status probe used plain supported JSONPath fields.
+8. One evidence extraction assigned a complete kubectl command to a scalar shell variable and attempted to execute it as one command name.
+9. That failed with command not found and produced the SHA-256 of an empty stream. The value was discarded.
+10. Re-running the explicit kubectl pipeline produced the valid evidence hashes listed above.
+11. One initial jq value comparison lost the root object after a pipe and reported false for preserved cold values.
+12. Rebinding the root as $r produced true for cold preservation, unchanged preservation, changed mutation, and stable pointers.
+13. One unquoted custom-columns expression triggered zsh glob expansion and failed with no matches found.
+14. Quoting the custom-columns argument fixed the command.
+15. One tee-based extraction printed the complete large evidence object and caused tool-output truncation.
+16. The concise jq extraction was rerun without tee.
+17. ModelOpt printed a transformers compatibility warning during each sidecar run.
+18. Megatron Bridge printed two unrelated Qwen3 ASR docstring errors during module import.
+19. Neither warning affected Qwen3.5-0.8B execution, transfer, generation, or proof assertions.
+
+### Hints for Future Agents
+1. Treat the two successful evidence files and their hashes as the canonical live proof for commit 017629a8.
+2. Use the immutable image index digest, not the mutable tag, for every reproduction.
+3. Use Kubernetes context inference-dev-eu-n-04a explicitly.
+4. The sparse and full proof Pods remain available for log inspection until deliberate cleanup.
+5. The old standalone proof can now be deleted from the branch because the integrated sparse proof reproduces its distinct-container, distinct-PID-namespace, matching-CUDA-UUID, stable-pointer, and generation evidence.
+6. Preserve the proof contract that ambiguous update failures require receiver replacement.
+7. Do not describe packed CUDA IPC payload bytes as network bytes.
+8. Separate sender-side scan time, receiver update time, and complete lifecycle time in every benchmark.
+9. The current sparse detector scans all checkpoint values on CPU and can dominate tiny-model latency.
+10. The next optimization should accept trainer-known changed tensors or maintain cheaper change metadata. It should not weaken receiver validation.
+11. Do not add that optimization unless the user requests the next performance step. The current request prioritizes the smallest functional proof.
+12. Do not push the branch or refs/notes/commits without explicit user instruction.
+
+### Codebase Discoveries
+1. The vLLM receiver mutates existing parameter storage. Both sparse and full IPC preserve data_ptr values.
+2. Sparse IPC can omit update_weights requests entirely when no checkpoint values changed.
+3. A two-element BF16 mutation can be represented by two int32 indices and two BF16 values in one 12-byte packed CUDA IPC allocation.
+4. The exact full IPC route sends all 1,504,791,232 checkpoint value bytes on every update, including an unchanged update.
+5. The exact sparse cold route sends 4,514,363,328 packed bytes because it includes a four-byte index for every element.
+6. CUDA UUID string formatting differs between torch and pynvml in this image.
+7. A privileged sidecar sees all node GPUs, so it must match the receiver by UUID instead of assuming device zero.
+8. The sidecar and vLLM worker can share one physical GPU and CUDA IPC memory while remaining in separate PID namespaces.
+9. vLLM receiver mutation time can improve substantially even when sender-side comparison makes the full lifecycle slower.
+
+### Open Questions
+1. At what model size and changed-element fraction does the current CPU detector become faster end to end than full IPC?
+2. Can the trainer expose changed tensor names or versions so VIME avoids scanning every value?
+3. Should cold synchronization fall back to ordinary IPC to avoid the threefold index overhead?
+4. Should a later benchmark include multiple warm runs to separate first-touch checkpoint behavior from steady state?
+5. When should the successful proof Pods, failed ConfigMap, successful ConfigMap, verifier Pod, and old standalone proof Pod be removed from the cluster?
