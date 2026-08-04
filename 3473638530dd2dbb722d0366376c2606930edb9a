@@ -1,0 +1,148 @@
+## Conversation
+The user asked for an end-to-end, speed-of-light proof of sparse CUDA IPC delta updates on top of VIME PR 360. The user authorized the inference-dev-eu-n-04a Kubernetes cluster, the k3-k8s ARM64 BuildKit builder, the default-namespace private registry, and node-local NVMe. The user requires frequent incremental commits and a fresh family of harsh, read-only critics after every commit. Critics must focus especially on reducing changed lines while preserving functional correctness. This is a narrow proof of concept. Added comments and unit tests are not required.
+
+Commit 1b05e40c delayed candidate snapshot publication, kept delta chunks on a previous version, reduced delta inflight depth to one, and added several topology fences. Eight critics then reviewed that exact commit. They confirmed a retry-version bug: self.weight_version still advanced before fallible work, so a failed attempt could make the next retry publish a version that never completed. They also identified missing exact attention geometry, actor-rank, runtime quantization, role-override, element-size, actual engine-count, and packed metadata checks. This commit applies the accepted corrections before any image build.
+
+## Actions
+1. Read commit 1b05e40c and its complete refs/notes/commits note before editing.
+2. Spawned eight no-history, read-only critics: Nash the 2nd, Dalton the 2nd, Aristotle the 2nd, Hooke the 2nd, Huygens the 2nd, Maxwell the 2nd, Kant the 2nd, and Popper the 2nd.
+3. Appended the complete reconciled critic review to the note on 1b05e40c before editing.
+4. Confirmed self.weight_version incremented before pause, transfer, finish, publication, and barriers.
+5. Confirmed a failed version-1 attempt left self.weight_version at 1 while snapshots remained at version 0.
+6. Confirmed the prior self.weight_version - 1 expression would label a retry attempt as version 1 even though version 1 never completed.
+7. Added a local delta boolean and next_weight_version candidate in update_weights.
+8. Full mode preserves its existing behavior by assigning self.weight_version to the candidate before transfer.
+9. Delta mode keeps self.weight_version at the last completed value during all fallible work.
+10. Delta update_weights_from_tensor chunk calls now pass self.weight_version directly.
+11. Delta finish publishes next_weight_version through set_weight_version.
+12. Delta commits self.weight_version only after finish, final version publication, the following global barrier, and candidate snapshot update.
+13. If a delta send, finish, publication, or barrier fails, self.weight_version remains the last completed version.
+14. Extended the audited model tuple from layers, hidden size, and FFN size to include eight attention heads, two query groups, and kv_channels 256.
+15. Kept the exact normal converter key qwen3_5config.
+16. Added a runtime vllm_quantization rejection in the updater constructor.
+17. Added a vllm_quantization rejection in normal delta argument validation.
+18. Added a Megatron role-config rejection in normal delta argument validation.
+19. Added an actor world-size fence by requiring actor_num_nodes times actor_num_gpus_per_node to equal one.
+20. This proof topology therefore has one actor rank and one derived colocated rollout GPU.
+21. Added an actor override fence. An actor role override cannot introduce or replace update_weight_mode after the rollout receiver backend is selected from base arguments.
+22. Preserved ordinary actor role overrides such as learning rate and tensor model parallel size when update_weight_mode is absent.
+23. Extended the runtime connection fence to require the actual engine_gpu_counts sequence to equal [1].
+24. Preserved the existing external-engine and distributed-engine runtime rejections.
+25. Added a two-byte or four-byte element-size fence before sparse snapshot or bit comparison.
+26. Confirmed the exact checkpoint contains only BF16 and FP32 source tensors.
+27. Added strict=True to packed_ipc_consumer's metadata zip.
+28. A shortened names, shapes, dtypes, or tensor_sizes sequence now raises instead of silently truncating a packed request.
+29. Updated the generated packed_tensor.py Git blob hash in docker/patch/latest/vllm.patch from 21e0bd898 to 3a82e3e1b.
+30. Updated the patched packed_tensor.py SHA-256 to 9ad38d497d6020f20f32ba6da4fcc906c110a1dd452704a162393d5df67977b7.
+31. Ran git apply --check --verbose for the complete vLLM patch against exact clean vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34. It passed for all eleven patched files.
+32. Removed and recreated the explicit temporary detached validation worktree at /tmp/vllm-patch-apply.0NY45U/checkout.
+33. Applied the complete patch in that fresh worktree with ordinary git apply.
+34. Ran Ruff on factory.py, ipc_engine.py, packed_tensor.py, and sparse_nccl_engine.py in the fully applied worktree. It returned All checks passed.
+35. Ran py_compile on the same four generated vLLM files. It passed.
+36. Ran git diff --check in the fully applied vLLM worktree. It passed.
+37. Ran Ruff on update_weight_from_tensor.py and arguments.py. It returned All checks passed.
+38. Ran py_compile on both changed VIME files. It passed.
+39. Ran git diff --check in the VIME worktree. It passed.
+40. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py.
+41. All 24 focused tests passed.
+42. Ran an AST-isolated actor override smoke.
+43. The smoke verified an ordinary actor learning-rate override remains accepted.
+44. The smoke verified an actor update_weight_mode override raises NotImplementedError.
+45. Ran an AST-isolated delta argument smoke.
+46. The smoke verified the exact one-actor, one-engine, raw, unquantized, colocated route is accepted.
+47. The smoke verified two actor GPUs, vLLM quantization, and Megatron role configuration are each rejected.
+48. Ran a stubbed lifecycle failure smoke.
+49. Forced _send_weight_chunks to raise during a delta attempt.
+50. Verified the failure propagated, self.weight_version remained 0, and no final set_weight_version call ran.
+51. Ran a stubbed lifecycle success smoke.
+52. Verified a successful delta attempt published version 1, committed candidate snapshots, and then set self.weight_version to 1.
+53. Ran git diff --cached --check. It passed.
+54. Verified the staged correction has 21 additions and eight deletions across three files.
+55. Created commit 34736385 with message fix: keep delta retries on committed state.
+56. No image, registry tag, Kubernetes object, remote branch, GitHub pull request, or external service changed during this commit.
+
+## Errors & Mistakes
+1. The expanded test invocation also included tests/utils/test_megatron_role_config.py. All six role-config tests failed during import because the host environment lacks the vllm package. The exact error was ModuleNotFoundError: No module named 'vllm' from vime/backends/vllm_utils/arguments.py.
+2. The same invocation's 24 updater and argument tests passed. The six additional failures occurred before exercising the changed role-override function.
+3. The role-override behavior was therefore tested through AST isolation. That probe passed.
+4. The first actor override check accessed role_args.update_weight_mode and base_args.update_weight_mode directly. Existing role-config test fixtures omit both fields. The check was changed to reject an explicit update_weight_mode key in actor overrides instead.
+5. The first role-override implementation used three added lines after the override loop. Moving the rejection to the start of the function reduced it to two lines.
+6. No tracked test file was edited to compensate for the host dependency gap.
+7. No untracked uv.lock was generated because direct python3.10 and pytest invocations were used instead of uv.
+8. The strict zip change required updating both the scratch generated source and the repository patch destination hash. Both were updated before commit.
+9. No source file outside the three committed paths was staged.
+
+## Dead Ends
+1. Retaining self.weight_version - 1 was rejected. It fails after any unsuccessful attempt advances the counter.
+2. Adding a second persistent committed-version field was rejected. Keeping self.weight_version committed and using a local candidate is smaller.
+3. Changing full-mode version timing was rejected. Full behavior and tests remain unchanged.
+4. General actor role configuration under delta was rejected for this proof. Base delta rejects the configuration path, and a full base cannot override actor mode to delta.
+5. Multi-rank actor failure propagation was rejected as scope expansion. The proof now requires exactly one actor rank.
+6. Runtime vLLM quantization was rejected even when the checkpoint itself is unquantized.
+7. Supporting one-byte or eight-byte weight tensors was rejected. The exact proof uses BF16 and FP32 only.
+8. A non-strict packed metadata zip was rejected because silent truncation could publish snapshots for omitted pairs.
+9. Changing synchronous pause behavior from keep to abort was deferred. The exact proof updates only after rollout requests complete.
+10. Removing the established flush_cache call was rejected.
+11. Removing the no-op IPC initialization lifecycle call was rejected because it is existing tested shared behavior.
+12. Deleting PR 360's disk-delta branch was rejected as unrelated base-code churn.
+13. Fully preflighting every trusted-producer SparseNCCL invariant was deferred until after full-model live mapping.
+14. Adding a tracked derivative Dockerfile was deferred. The image build will use the committed Git archive and will be recorded in the post-commit note.
+15. Deleting the old 241-line proof remains deferred until integrated replacement evidence succeeds.
+
+## Hints for Future Agents
+1. Read this note and the notes on 1b05e40c, c44f40ab, and bcbe5894 before changing the proof.
+2. Spawn a fresh read-only critic family immediately after this commit and before building an image.
+3. Critics must inspect exact commit 34736385 and cumulative pr-360...34736385.
+4. self.weight_version is now the last completed delta version.
+5. next_weight_version is candidate state only.
+6. Delta chunks must publish self.weight_version until finish succeeds.
+7. Delta set_weight_version must publish next_weight_version after finish.
+8. self.weight_version and _delta_snapshot must commit only after final publication and the barrier succeed.
+9. The only accepted training topology is one actor node with one actor GPU and one colocated one-GPU rollout engine.
+10. The exact accepted Qwen tuple is qwen3_5config, 24 layers, hidden size 1024, FFN size 3584, eight attention heads, two query groups, and kv_channels 256.
+11. The route requires raw conversion, no MTP, no prefill, no custom vLLM config, no vLLM quantization, no checkpoint quantization, no role config, no external engines, and no distributed engines.
+12. Only two-byte and four-byte source tensors are accepted.
+13. packed_ipc_consumer must retain clone-before-view and strict metadata zip.
+14. The next derivative image must overlay the complete committed checkout from a Git archive onto /root/vime.
+15. Apply only factory.py, ipc_engine.py, and packed_tensor.py vLLM hunks to immutable base cw598e.registry.cwcr.cloud/dev/abatilo/vime-delta-poc@sha256:13a921347ded406727454e8c32760d847aae9b1ea16b5ca104c9c50b4546f0a0.
+16. Verify generated SHA-256 values in the image: factory.py 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793, ipc_engine.py 2d988e14613c15bd2c00a6c0522dfd2de10ff7fad4c70302d0645072c7d748cc, and packed_tensor.py 9ad38d497d6020f20f32ba6da4fcc906c110a1dd452704a162393d5df67977b7.
+17. Verify imported VIME files resolve under /root/vime.
+18. Use explicit Kubernetes context inference-dev-eu-n-04a.
+19. Record immutable image digest, runtime imageID, Pod UID, node, CUDA UUID, source hashes, changed counts, logical bytes, timings, and peak memory.
+20. Exercise a packed request with two one-element BF16 patches. The second int32 slice begins at byte offset six.
+21. Run a full-checkpoint cold sparse pass, a full-checkpoint unchanged pass, and a warm changed pass.
+22. Compare warm sparse against ordinary full IPC with identical lifecycle boundaries.
+23. Keep CPU scan time inside sparse timing.
+24. Do not call logical CUDA IPC bytes network bytes.
+25. After integrated replacement evidence succeeds, delete the 241-line old proof in a separate reduction commit.
+26. Do not push the branch or refs/notes/commits without explicit user instruction.
+
+## Codebase Discoveries
+1. The updater's weight_version had served as both attempt and committed version. Those semantics diverge after failure.
+2. A local next_weight_version candidate is sufficient for delta without adding persistent state.
+3. The Qwen3.5 converter's row ordering depends on attention heads, query groups, and kv_channels in addition to coarse model size.
+4. VIME's role override layer applies after receiver backend selection from base arguments.
+5. Rejecting an explicit actor update_weight_mode override closes the sender-receiver split without blocking ordinary actor overrides.
+6. vllm_quantization can reach server kwargs independently of the checkpoint quantization_config.
+7. One actor rank removes the distributed barrier-failure problem from the accepted proof topology.
+8. engine_gpu_counts is available after defaulting and can validate the actual runtime topology.
+9. packed_ipc_consumer previously relied on IPCWeightTransferUpdateInfo for names/dtypes/shapes length checks but did not require tensor_sizes to have the same count.
+10. strict zip closes the remaining tensor_sizes truncation case.
+11. The exact checkpoint contains 320 language-model tensors totaling 1,504,791,232 logical value bytes.
+12. The fully applied patched packed_tensor.py now hashes to Git blob 3a82e3e1b and SHA-256 9ad38d497d6020f20f32ba6da4fcc906c110a1dd452704a162393d5df67977b7.
+13. The focused updater and argument suite remains 24 passing tests after the retry fix.
+
+## Open Questions
+1. Will the next critic family approve 34736385 for image build?
+2. Does the immutable base accept all three selected vLLM hunks exactly once?
+3. Does the derivative image import the complete 34736385 VIME checkout?
+4. Does the exact runtime report the three expected vLLM SHA-256 values?
+5. Does the one-actor full-checkpoint cold pass fit host and GPU memory?
+6. Do all 320 source tensors map and apply successfully?
+7. Does strict packed metadata reconstruction preserve every real pair?
+8. Does an unchanged full-checkpoint pass send zero update requests and still publish its candidate version?
+9. Does a two-patch warm delta verify the offset-six alignment fix?
+10. Does a forced successful delta advance both snapshot and committed version only after finish?
+11. What are the cold sparse, unchanged sparse, changed sparse, and full IPC timings?
+12. What peak host and GPU memory occurs in each pass?
+13. Can the old proof be deleted without losing unique evidence after the integrated proof succeeds?
