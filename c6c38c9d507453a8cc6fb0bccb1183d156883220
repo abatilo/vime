@@ -1,0 +1,168 @@
+## Conversation
+
+The user asked for a speed-of-light, end-to-end sparse delta synchronization proof of concept with frequent atomic commits. The user requires a fresh family of harsh but fair critics after every commit. Critics must prioritize functional correctness and reductions in cumulative changed lines. The user permits proof-of-concept code without committed tests or explanatory comments. The repository AGENTS.md requires an extremely verbose Git note on every commit.
+
+Parent commit bb79bdc46e9be22109d1b600d74bfc4bd396b297 bound top-level and text checkpoint construction in one cumulative line. Its mandatory immutable-source critic gate found two line-neutral gaps. A missing mlp_only_layers attribute normalized to the same empty tuple as the canonical value. The exact Qwen3.5 conditional-generation receiver also constructs a visual module whose fields were not bound. This commit closes both gaps without changing the cumulative line count.
+
+## Actions
+
+1. Read the complete Git note on parent bb79bdc4 before reviewing or editing source.
+2. Spawned eight independent, read-only critics against exact parent bb79bdc4.
+3. Required every critic to read Git history with notes and honor the exact dense Qwen3.5-0.8B trusted-producer POC.
+4. Collected seven original completed verdicts.
+5. Closed one original protocol critic after it remained running through three explicit stop requests.
+6. Spawned Leibniz the 3rd as a narrow replacement critic.
+7. Collected Leibniz's GO verdict, producing eight completed verdicts.
+8. Appended the complete critic gate, identifiers, stalled-agent record, evidence, and decisions to the Git note on bb79bdc4 before editing.
+9. Accepted Parfit the 3rd's missing-empty-field finding.
+10. Accepted Cicero the 3rd's exact vision-construction finding.
+11. Kept the proof scope explicit: the sidecar synchronizes language tensors, while the vision tuple only ensures the receiver's static visual module is canonical.
+12. Queried the exact mounted Qwen3_5VisionConfig in Pod vime-sparse-e2e-13a528db-a.
+13. Used explicit Kubernetes context inference-dev-eu-n-04a.
+14. Recorded vision model_type qwen3_5_vision.
+15. Recorded depth 12.
+16. Recorded hidden_size 768.
+17. Recorded intermediate_size 3072.
+18. Recorded num_heads 12.
+19. Recorded in_channels 3.
+20. Recorded patch_size 16.
+21. Recorded temporal_patch_size 2.
+22. Recorded spatial_merge_size 2.
+23. Recorded out_hidden_size 1024.
+24. Recorded num_position_embeddings 2304.
+25. Recorded hidden_act gelu_pytorch_tanh.
+26. Recorded empty deepstack_visual_indexes.
+27. Recorded vision dtype None.
+28. Changed the missing mlp_only_layers default from empty tuple to the sentinel tuple containing None.
+29. Added an ordered vision scalar tuple to the canonical construction comparison.
+30. Added a normalized deepstack_visual_indexes tuple.
+31. Used a sentinel string for missing vision dtype because canonical vision dtype is None.
+32. Added the exact canonical vision expected tuple, empty deepstack tuple, and None dtype.
+33. Kept top-level architectures, text scalars, hybrid layer types, text dtype, and rope parameters unchanged.
+34. Kept full mode and historical callers without update_weight_mode unchanged.
+35. Used apply_patch to replace one source line with one source line.
+36. Ran git diff --check. It completed with no output.
+37. Ran Ruff on vime/backends/megatron_utils/arguments.py. Ruff reported All checks passed.
+38. Ran Python 3.10 compilation on the same file. Compilation passed.
+39. Confirmed the working diff was one insertion and one deletion in one product file.
+40. Confirmed the cumulative diff against pr-360 remains 191 insertions and 16 deletions across seven files.
+41. Confirmed vime/backends/megatron_utils/arguments.py remains one cumulative insertion and zero deletions.
+42. Ran the 25 focused updater, argument, and backend-selection tests.
+43. Pytest reported 25 passed, 2 warnings in 0.83 seconds.
+44. The warnings were the existing pynvml deprecation and missing local Megatron package warnings.
+45. Ran /tmp/vime-sparse-e2e.WliQis/quarantine_smoke.py with PYTHONPATH=.
+46. The ownership smoke reported quarantine and merged metadata smoke passed.
+47. Ran a dedicated text and vision construction matrix against the exact _hf_validate_args function.
+48. Confirmed the canonical text and vision config passes.
+49. Confirmed missing mlp_only_layers fails.
+50. Confirmed missing vision_config fails.
+51. Confirmed missing deepstack_visual_indexes fails.
+52. Confirmed missing vision dtype fails.
+53. Confirmed vision depth 13 fails.
+54. Confirmed vision out_hidden_size 2048 fails.
+55. Confirmed full mode accepts missing visual and empty-list fields.
+56. Confirmed a historical caller without update_weight_mode accepts those fields.
+57. Evaluated the exact expanded tuple against the real mounted AutoConfig inside the predecessor vLLM container.
+58. The live check printed mounted canonical text and vision tuple passed.
+59. Staged only vime/backends/megatron_utils/arguments.py.
+60. Ran git diff --cached --check. It completed with no output.
+61. Confirmed the staged diff was one insertion and one deletion.
+62. Committed with message fix: complete checkpoint construction fence.
+63. The exact commit is c6c38c9d507453a8cc6fb0bccb1183d156883220.
+64. The exact Git tree is 7f8202d59edd9e2695d8ede2c6f4186f92e4431a.
+65. vime/backends/megatron_utils/arguments.py SHA-256 is 08d7b14fa0d9325c52d152ef662a232b8a9dfe1dcd3564413f7eefcb80f7c37a.
+66. docker/patch/latest/vllm.patch remains byte-identical at be565ffc0ed9117f8397e645cfce490f2533944aae7f84337304958f03b1bc47.
+67. vime/utils/arguments.py remains byte-identical at b2c014d7564f7933acaba3a7754a92dfa82db784adb51eeda9006b032f344879.
+68. update_weight_from_tensor.py remains byte-identical at 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+69. Confirmed the worktree was clean after the commit.
+70. No image, registry object, Kubernetes object, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+The first attempt to close every critic handle used Promise.all. One agent had already been closed, so close_agent returned agent with id 019fcb9d-6b8f-78c0-bc52-2e8dad652fd6 not found. Promise.all rejected before the plan update ran. The main agent retried with Promise.allSettled and then updated the plan. Already-closed agents remained closed, and no source or external state was affected.
+
+One original protocol critic never returned a verdict despite repeated stop requests. The main agent did not count the stalled agent as a review. It closed the agent and obtained a completed replacement verdict from Leibniz the 3rd.
+
+No source edit, lint, compile, focused test, ownership smoke, construction matrix, live tuple, staging, or commit command failed.
+
+## Dead Ends
+
+Treating a missing mlp_only_layers field as canonical empty is rejected. Missing and explicit empty must differ.
+
+Treating missing vision dtype as canonical None is rejected. A sentinel is necessary because the expected value is None.
+
+Treating missing deepstack_visual_indexes as canonical empty is rejected. A sentinel is necessary because the expected value is empty.
+
+Omitting vision_config is rejected for exact receiver construction. vLLM instantiates the conditional-generation model with a visual module even though sparse proof updates are language-only.
+
+Claiming visual delta synchronization is rejected. The proof driver still excludes visual tensors and does not verify visual mutations.
+
+Adding processor configuration is rejected because processor fields do not construct model parameter storage.
+
+Adding separate vision validation lines or helpers is rejected because the existing tuple can carry the fields without increasing cumulative lines.
+
+Formatting the tuple across many lines is rejected under the user's explicit smallest-changed-line priority. Ruff accepts the line.
+
+Deleting owner lifetime, acknowledgement, barriers, snapshot boundaries, receiver clone, or validations remains rejected.
+
+Adding committed tests remains rejected because the user did not request them.
+
+## Hints for Future Agents
+
+Read this note and the immutable-source gate appended to bb79bdc4 before changing checkpoint validation.
+
+The exact final candidate commit is c6c38c9d507453a8cc6fb0bccb1183d156883220 until a later concrete source defect is found.
+
+The exact Git tree is 7f8202d59edd9e2695d8ede2c6f4186f92e4431a.
+
+The VIME arguments-file SHA-256 is 08d7b14fa0d9325c52d152ef662a232b8a9dfe1dcd3564413f7eefcb80f7c37a.
+
+The nested patch and generated vLLM hashes remain unchanged.
+
+The final generated factory.py SHA-256 remains 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793.
+
+The final generated ipc_engine.py SHA-256 remains 30625ff4dbb4984cdc5d4843c98ce6e41b43da1864ab1a7568002072bc28976c.
+
+The final generated packed_tensor.py SHA-256 remains 64fa8c8dd9258a3a6b9a6e0c2bafa4efe074ccf3d6f387b0da74f8339d10f095.
+
+The current sparse proof synchronizes 320 language tensors. It excludes 153 visual tensors and 15 MTP tensors.
+
+The vision tuple fences receiver construction but does not expand the synchronized tensor set.
+
+A fresh post-c6c38c9d critic family is mandatory before BuildKit starts.
+
+Build from a fresh Git archive and immutable ARM64 base digest.
+
+Every Kubernetes command must use --context inference-dev-eu-n-04a.
+
+Do not push the branch or refs/notes/commits unless the user explicitly asks.
+
+## Codebase Discoveries
+
+Qwen3.5 conditional generation includes Qwen3_5VisionConfig even in the language-only proof route.
+
+Canonical vision hidden size is 768, while vision output hidden size matches language hidden size at 1024.
+
+The visual module has 12 layers and 12 heads.
+
+Canonical vision dtype is inherited and represented as None in the vision config.
+
+Canonical deepstack_visual_indexes is an explicit empty list.
+
+A missing sentinel is necessary whenever the canonical expected collection is empty or the expected scalar is None.
+
+## Open Questions
+
+Will the mandatory post-c6c38c9d critic family approve the final text and vision tuple with unchanged 191/16 cumulative diff?
+
+Will the exact final archive and BuildKit image preserve all recorded hashes?
+
+Will direct sparse, full IPC control, and fused packed-shard proofs pass on c6c38c9d?
+
+Will receiver-only sparse latency remain materially below full IPC latency?
+
+The proof still uses a checkpoint-backed iterator rather than a live Megatron actor.
+
+The proof still excludes visual and MTP tensor updates.
+
+The sender still performs an O(N) CPU comparison before transfer.
