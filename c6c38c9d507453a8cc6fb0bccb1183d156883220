@@ -189,3 +189,275 @@ The exact cumulative diff against pr-360 remains 191 insertions and 16 deletions
 Two reviewer attempts did not complete. Sartre the 3rd, 019fcba9-7a3f-7c02-aae0-b2bdc6aaad34, remained running after an explicit request for a concise verdict and was closed. Ramanujan the 3rd, 019fcbaf-66d1-7092-8698-e83fd356f73c, also remained running after an explicit stop request and was closed. Neither returned a finding, and neither was counted among the eight completed verdicts. Avicenna replaced those incomplete attempts.
 
 Main-agent reconciliation: all concrete critic findings agree with the already verified source and scope. No source edit is justified. The immutable ARM64 build may proceed from commit c6c38c9d507453a8cc6fb0bccb1183d156883220 and tree 7f8202d59edd9e2695d8ede2c6f4186f92e4431a.
+
+## Final Runtime Proof and Critic Gate
+
+### Conversation and Scope
+
+The user requested a speed-of-light, end-to-end proof of concept for sparse vLLM weight synchronization from a colocated Kubernetes sidecar. The user authorized the inference-dev-eu-n-04a cluster, the k3-k8s remote BuildKit builder, the private registry available through the default namespace, and node-local NVMe scratch. The user required the smallest product diff, frequent commits, a verbose Git note on every commit, and a harsh critic family after every source commit. The user explicitly did not require committed unit tests, comments, or production hardening.
+
+The final source candidate is commit c6c38c9d507453a8cc6fb0bccb1183d156883220. Its Git tree is 7f8202d59edd9e2695d8ede2c6f4186f92e4431a. The branch is abatilo/sparse-ipc-sidecar-poc. The base is local pr-360 at 8d83b501e937cc04e480fea47a332b9dfe59833f. The branch is 31 commits ahead of that base. Every one of those 31 commits has a Git note. No source edit followed the eight-agent post-commit source gate.
+
+The exact supported proof scope is a dense, unquantized Qwen3.5-0.8B checkpoint, one actor-side GPU, one colocated vLLM GPU, one rollout engine, language tensors only, BF16 checkpoint data, and trusted fail-stop producer behavior. Full IPC remains the default control. The proof does not cover live Megatron training, visual tensors, MTP tensors, tensor parallelism, multiple rollout engines, remote engines, quantization, retries after ambiguous receiver failure, or total update speedup.
+
+### Final Source Identity
+
+The cumulative diff against pr-360 is exactly 191 insertions and 16 deletions across seven files:
+
+1. docker/patch/latest/vllm.patch: 73 insertions and 0 deletions.
+2. vime/backends/megatron_utils/actor.py: 1 insertion and 1 deletion.
+3. vime/backends/megatron_utils/arguments.py: 1 insertion and 0 deletions.
+4. vime/backends/megatron_utils/update_weight/hf_weight_iterator_direct.py: 1 insertion and 1 deletion.
+5. vime/backends/megatron_utils/update_weight/update_weight_from_tensor.py: 92 insertions and 6 deletions.
+6. vime/backends/vllm_utils/vllm_engine.py: 2 insertions and 2 deletions.
+7. vime/utils/arguments.py: 21 insertions and 6 deletions.
+
+The worktree remained clean through the final runtime proof. git diff --check passed. The latest source gate recorded eight completed GO verdicts and no safe line reduction.
+
+Important source hashes:
+
+1. docker/patch/latest/vllm.patch: be565ffc0ed9117f8397e645cfce490f2533944aae7f84337304958f03b1bc47.
+2. vime/backends/megatron_utils/arguments.py: 08d7b14fa0d9325c52d152ef662a232b8a9dfe1dcd3564413f7eefcb80f7c37a.
+3. vime/backends/megatron_utils/update_weight/update_weight_from_tensor.py: 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+4. vime/utils/arguments.py: b2c014d7564f7933acaba3a7754a92dfa82db784adb51eeda9006b032f344879.
+
+The nested patch produced these files in pinned vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34:
+
+1. factory.py: 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793.
+2. ipc_engine.py: 30625ff4dbb4984cdc5d4843c98ce6e41b43da1864ab1a7568002072bc28976c.
+3. packed_tensor.py: 64fa8c8dd9258a3a6b9a6e0c2bafa4efe074ccf3d6f387b0da74f8339d10f095.
+
+### Immutable ARM64 Build
+
+The build used the k3-k8s builder. docker buildx ls reported BuildKit v0.31.2 and linux/arm64.
+
+The build context came from a fresh Git archive of exact commit c6c38c9d507453a8cc6fb0bccb1183d156883220. The Git archive stream SHA-256 was 6212ef9f74fb71caec8c3fd066c567955f35a71851e8dcc8dbbcec7e3a860956. The context contained no .git directory.
+
+The Dockerfile SHA-256 was 027fc9670bb8fe3e6971ae8a942fdca482eec0396185c62139878033785dcc9e. It used immutable ARM64 base index digest sha256:13a921347ded406727454e8c32760d847aae9b1ea16b5ca104c9c50b4546f0a0. The Dockerfile embedded exact source and generated-file hash assertions. BuildKit applied all three selected vLLM patch hunks cleanly. The hash assertion printed the exact arguments, updater, factory, IPC engine, and packed-tensor hashes listed above.
+
+The pushed tag is cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-e2e:c6c38c9d.
+
+The immutable image index is sha256:ebad39070cd451e9061eedeac5f23a1d84179456151720439f29b67e8f6c741c. The linux/arm64 manifest is sha256:38ef707ce49ca9850cdba1e3f0cbd03f43dee3f79f4af3889832471dc6bfe7a9. The image config is sha256:469667cec5ddfddf8dfbc163e15a9b39f9c77125d386b13a5219a42f9b0869a5. The attestation manifest is sha256:3eb300a452e669d041b3dfc4956b713e6debd23a8c48bd2229377827b477e76e.
+
+Image labels bind:
+
+1. org.opencontainers.image.revision to c6c38c9d507453a8cc6fb0bccb1183d156883220.
+2. io.vime.git-tree to 7f8202d59edd9e2695d8ede2c6f4186f92e4431a.
+3. ai.vllm.build.commit to 752a3a504485790a2e8491cacbb35c137339ad34.
+4. org.opencontainers.image.source to https://github.com/vllm-project/vime.
+
+The BuildKit metadata file is /tmp/vime-build-c6c38c9d-metadata.json. Its SHA-256 is 772005e414b59f264d2d60841a50b815c6c7c8cb34924dd37d92371afc6c97ef. It records build reference k3-k8s/k3-k8s0/srkcfiuwj7cj07bzccn8xm0uo, the exact revision, tree, base digest, platform, and final image digest.
+
+This is useful immutable identity and reproducibility evidence. It is not trusted signed provenance. The builder ID is empty, resolved dependency reporting is incomplete, and no trusted signature was verified.
+
+### Kubernetes Proof Objects
+
+Every Kubernetes command used explicit context inference-dev-eu-n-04a and namespace default.
+
+Two final ConfigMaps hold the ephemeral proof harness:
+
+1. vime-sparse-e2e-c6c38c9d, UID e0ab4387-4e08-49db-850a-b1119507c629.
+2. vime-sparse-packed-e2e-c6c38c9d, UID 82ca56b4-d55a-43c3-bb18-3155885377cf.
+
+The direct driver SHA-256 is fcaa882119e81fde7cfecaef4413e568c885e73cf5efa95e2d237c2832f5c4c0. The fused driver SHA-256 is 3efdbacb1baf444253ee9fd243c16c7e2d73d98db4c56b57fb4a03d572c84e71. Both use proof_extension.py SHA-256 8bfa847f41b24f4bd4cc96324a533d7612fe69c535ad9eb43f78bbd37c5feef7.
+
+A provenance critic independently calculated canonical sorted ConfigMap data hashes:
+
+1. Direct ConfigMap: 1be81979e233612b3688ac5db52087e060755631a8286659409b6a212d9d93fe.
+2. Fused ConfigMap: eea69b91b7b2451ae22363225cb5d820f4021d700da66f133e834f0efc838f26.
+
+The ConfigMaps are mutable Kubernetes objects. Their current bytes match the runtime evidence, but Kubernetes does not prevent future mutation.
+
+The final proof Pods are:
+
+1. vime-sparse-e2e-c6c38c9d-a, UID a617cd08-1512-4e90-b5a1-103932ed0758.
+2. vime-full-ipc-e2e-c6c38c9d-a, UID 1f06807e-bac3-4ccb-8eaf-77edcee646a7.
+3. vime-sparse-packed-e2e-c6c38c9d-a, UID b62874a5-87c3-4c8c-b564-be5749e3f439.
+
+All three Pods run on node s3prn9j4. Both containers in each Pod use exact index digest sha256:ebad39070cd451e9061eedeac5f23a1d84179456151720439f29b67e8f6c741c. Every sidecar exited zero with zero restarts. Every vLLM container remains running with zero restarts.
+
+The independent verifier Pods are:
+
+1. vime-evidence-verify-c6c38c9d-a, UID 2956c00b-e862-4a7e-82fe-f865c422e734.
+2. vime-evidence-verify-packed-c6c38c9d-a, UID 112cbcb2-ed4c-454e-85a6-0cab3da5a0b9.
+
+Both verifier Pods succeeded with exit zero. The direct/full verifier printed VERIFY_OK. The fused verifier printed PACKED_VERIFY_OK indices=0,16384 pointer=267115254600704.
+
+The evidence hostPath is /mnt/local/vime-delta-poc/evidence. The model hostPath is /mnt/local/vime-delta-poc/models/Qwen3.5-0.8B. The final proof Pods remain live for inspection. The verifier Pods and ConfigMaps also remain.
+
+The unrelated pre-existing Pod vime-sparse-ipc-proof, UID 3912fc77-53ce-4019-ae4c-98c7f68d437b, was never deleted or modified.
+
+### Direct Sparse Proof
+
+The direct sparse evidence file is vime-sparse-e2e-c6c38c9d-a.json. Its size is 91,762 bytes. Its SHA-256 is 902279703ec1a6ea14c3b168e28589e75a0dd3b12899fabc419f42b6fb9b0146.
+
+The evidence binds:
+
+1. Image index sha256:ebad39070cd451e9061eedeac5f23a1d84179456151720439f29b67e8f6c741c.
+2. Revision c6c38c9d507453a8cc6fb0bccb1183d156883220.
+3. Pod UID a617cd08-1512-4e90-b5a1-103932ed0758.
+4. Node s3prn9j4.
+5. Updater SHA-256 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+6. Direct driver SHA-256 fcaa882119e81fde7cfecaef4413e568c885e73cf5efa95e2d237c2832f5c4c0.
+7. The exact generated vLLM hashes.
+8. SparseIPCWeightTransferEngine with engine.model identical to the live model.
+
+The checkpoint-backed iterator scanned exactly 320 language tensors, 752,393,024 BF16 elements, and 1,504,791,232 value bytes. It used one safetensors file of size 1,746,942,600 bytes and SHA-256 04b1c301231dd422b8860db31311ab2721511346a32cb1e079c4c4e5f1fe4696.
+
+The cold sparse pass sent all indices and values. It emitted 4,514,363,328 bytes across nine requests. The unchanged pass scanned the same 320 tensors and sent no update request. The changed pass sent one request with tensor sizes 4, 2, 4, and 2 bytes. The 12-byte payload consists of two int32 indices and two BF16 values.
+
+The changed pass mutated exactly one BF16 element in each of two live parameters:
+
+1. Pointer 270186693155328 changed index zero from 1.0 to 1.125.
+2. Pointer 270186693157376 changed index zero from -0.357421875 to -0.232421875.
+
+The complete 2,048-byte buffers matched the expected values. No other element changed. Both data pointers remained identical before the proof and after cold, unchanged, and changed passes. Versions advanced through 1, 2, and 3 only after acknowledgement.
+
+The vLLM sparse receiver applied the 12-byte request through param.data.view(-1).index_copy_. Sparse start and finish methods are no-ops. The dense IPC load_weights path is overridden and was not dispatched. The payload contains neither a checkpoint path nor full parameter data. Within this source-bound path, a dense reload is not possible.
+
+Generation returned exactly The capital of France is **Paris**. before synchronization and after every pass.
+
+### Full IPC Control
+
+The full evidence file is vime-full-ipc-e2e-c6c38c9d-a.json. Its size is 123,851 bytes. Its SHA-256 is 1a719b71d8a76789f8fbcb68b44967c97b56d088665ed2ccea129166718e445e.
+
+The receiver reported IPCWeightTransferEngine, not SparseIPCWeightTransferEngine. Every snapshot reported engine.model identity and an inactive update session after completion.
+
+Each of cold, unchanged, and changed passes sent exactly 1,504,791,232 language value bytes in nine requests over 320 unique tensor names. Sparse statistics were empty in every pass. The unchanged full pass was not omitted or reduced. Versions advanced through 1, 2, and 3. Sampled allocations remained stable. Generation returned exactly The capital of France is **Paris**. before and after every pass.
+
+The full control logged 237 layerwise failed-load warnings, exactly 79 per pass. The proof intentionally supplies only language tensors while the conditional-generation receiver also constructs visual modules. These deterministic warnings limit the control to language synchronization. They do not establish a complete multimodal full reload.
+
+The full control uses the candidate image, including the shared packed consumer change. It is a regression control for ordinary IPC behavior, not an independent pristine pr-360 baseline.
+
+### Fused Packed-Tensor Proof
+
+The fused evidence file is vime-sparse-packed-e2e-c6c38c9d-a.json. Its size is 418,900 bytes. Its SHA-256 is b1d1102177e9e265d864a519d12102804c01e0f2ffac306bbcf806441bb1d66e.
+
+The target is language_model.model.layers.0.linear_attn.in_proj_ba.weight. Its live data pointer was 267115254600704 throughout the proof. The complete target contains 32,768 BF16 elements and 65,536 bytes.
+
+The changed request used names repeated for the same fused target and sizes 4, 2, 4, and 2 bytes. It emitted one 12-byte request. The receiver changed only flattened target indices 0 and 16,384. Adjacent indices 1, 16,383, and 16,385 remained unchanged. The complete target buffer matched the expected result bit-for-bit.
+
+The exact offsets correspond to in_proj_b at offset zero and in_proj_a at 16 times 1,024, which equals 16,384. Pinned vLLM independently maps those source shards to fused shard zero and shard one.
+
+The target pointer remained stable across cold, unchanged, and changed passes. Generation returned exactly The capital of France is **Paris**. before and after every pass.
+
+### Health and Failure Audit
+
+Each final vLLM container returned HTTP 200 from http://127.0.0.1:8000/health after its sidecar exited. All three vLLM containers remain running and have zero restarts.
+
+A final critic searched all six proof-container logs. Across 904 lines, it found zero matches for FAIL_STOP, traceback, assertion failure, CUDA failure, or engine initialization failure.
+
+The overall two-container Pods are not Ready because the completed sidecars cannot be Ready. The live vLLM containers themselves are healthy. Do not interpret Pod Ready status as the application proof result.
+
+### Fresh Performance Observation
+
+The paired changed-pass values are from the final direct sparse and full evidence files.
+
+Direct sparse changed pass:
+
+1. Packed payload: 12 bytes.
+2. Receiver-call time: 6.895332015119493 milliseconds.
+3. Full update wall time: 5,607.046996010467 milliseconds.
+4. Sparse comparison time: 4,385.8726400649175 milliseconds.
+5. Changed elements: 2.
+6. Update requests: 1.
+
+Full IPC changed pass:
+
+1. Packed payload: 1,504,791,232 bytes.
+2. Receiver-call time across nine requests: 102.18741500284523 milliseconds.
+3. Full update wall time: 1,688.572290004231 milliseconds.
+4. Update requests: 9.
+
+Derived values:
+
+1. Full payload divided by sparse payload is 125,399,269.333333328.
+2. Full receiver time divided by sparse receiver time is 14.819796172.
+3. Sparse wall time divided by full wall time is 3.320584513.
+4. Sparse comparison consumed 78.2207219 percent of sparse wall time.
+5. The sparse request avoided 1,504,791,220 packed bytes.
+6. The sparse receiver saved 95.292082988 milliseconds.
+
+The valid result is a packed-payload reduction and a receiver-call speedup for this single changed pass. The implementation is not faster end to end. It is 3.32 times slower in this observation because the sender performs an O(N) CPU comparison.
+
+These are one-shot proof measurements, not repeated benchmark statistics. Do not generalize them to larger models without repeated paired runs.
+
+### Final Eight-Agent Runtime Critic Gate
+
+Eight independent runtime critics completed bounded reviews. Several initial verdicts were BLOCK because an explicit stop request interrupted their live reads. Those were evidence-audit incompleteness reports, not source or runtime defects. Each incomplete critic received a narrow follow-up and completed the missing read. The final reconciled verdicts are all GO.
+
+1. Wegener the 3rd, 019fcbbe-30b9-79a1-a03c-a10a85952962, returned GO for direct sparse live mutation. It verified ConfigMap and evidence hashes, exact values, complete buffers, stable pointers, the 12-byte request, version publication, generation, and exclusion of the dense reload path.
+2. Euclid the 3rd, 019fcbbe-322b-70b3-98cd-6cb275259234, returned GO for ordinary full IPC. It verified nine requests, 320 unique names, all language bytes in every pass, stable sampled pointers, generation, and verifier success.
+3. Gibbs the 3rd, 019fcbbe-33ca-7ca3-b558-9e572a152472, returned GO for fused packed-tensor mapping. It verified exact indices zero and 16,384, unchanged adjacent values, complete-buffer equality, stable pointer, runtime hashes, generation, and verifier success.
+4. Lagrange the 3rd, 019fcbbe-35e7-77b0-9974-93e6a91ec65f, returned GO for the bounded performance claim. It independently reproduced the 125,399,269.333 payload ratio, 14.819796 receiver ratio, 3.320585 slower wall ratio, and 78.220722 percent comparison share.
+5. James the 3rd, 019fcbbe-3904-7461-ae42-520eac942dff, returned GO for immutable identity and reproducibility evidence. It independently checked registry digests, image labels, BuildKit metadata, the base digest, attestation, and canonical ConfigMap hashes. It explicitly rejected any trusted signed provenance claim.
+6. Russell the 4th, 019fcbbe-3f65-7cb0-8c40-084e224886a2, returned GO for health and failure signals. It verified three HTTP 200 health responses, zero restarts, zero proof failures across 904 log lines, and exact runtime image digests.
+7. Chandrasekhar the 4th, 019fcbbe-425c-72e2-b086-ae50b52d18d7, returned GO for source minimality. It confirmed the exact 191/16 diff, clean tree, diff check, and no safe line reduction.
+8. Raman the 4th, 019fcbbe-464c-76d2-9edc-41f296506605, returned GO for the complete narrowed protocol. It verified the five live Pods, distinct PID namespaces, same-GPU CUDA UUIDs, direct and fused live mutations, full control, generation, health, and scope boundaries.
+
+Main-agent reconciliation: no critic found a source-certain or runtime-certain defect within the exact POC scope. No source change is justified. The proof is complete for checkpoint-backed, single-GPU, language-only sparse CUDA IPC updates into live vLLM allocations. The proof does not justify claims outside that scope.
+
+### Errors and Mistakes
+
+1. The first Pod identity query left a custom-columns expression unquoted under zsh. zsh treated containers[0] as a glob and returned zsh:1: no matches found. The command was rerun with the complete custom-columns argument quoted. No cluster state changed.
+2. A ConfigMap hash command used tee to stderr while hashing the driver. It printed the complete proof driver and produced truncated tool output. The hashes were rerun with direct jsonpath pipelines and concise output.
+3. The first compact evidence query retained complete tensor_sizes arrays for cold and full passes. The output was unnecessarily large and truncated. A second query aggregated request counts, payload bytes, receiver time, and changed-pass metadata only.
+4. The predecessor GPU Pods were deleted after exact UID checks before their full Pod JSON was preserved in this continuation. This was an operational sequencing mistake. The exact original template still existed at /tmp/vime-sparse-e2e.WliQis/pod-template.yaml. The current session transcript and surviving proof objects identified that path and exact substitution scheme. The recovered template matched the predecessor launch shape, and all three server-side dry runs and final proofs passed.
+5. The predecessor deletion was limited to exact Pods and exact UIDs. The old images, ConfigMaps, and persisted evidence remained, so the Pods were reproducible. The unrelated vime-sparse-ipc-proof Pod was untouched.
+6. The first runtime critic stop request arrived before several critics finished Kubernetes reads. They correctly returned BLOCK for incomplete personal audits. The main agent did not treat missing inspection as a product defect or count those as final approvals. It issued narrow follow-ups, and every critic completed the missing check and returned GO.
+7. The BuildKit import hash step printed CPU-build warnings about no active CUDA driver, missing vllm._C, unsupported Triton, and unrelated documentation errors. The build-stage imports and exact hash assertions still exited zero. GPU runtime proofs then loaded the compiled vLLM image and passed.
+8. The initial node GPU custom-column query returned none because the resource-name escaping was unsuitable for that output expression. Pod scheduling and allocated GPU identities later provided the relevant evidence.
+9. No source lint, compile, focused test, ownership smoke, patch application, image build, registry push, Pod admission, proof sidecar, verifier, generation, health request, or final critic gate failed.
+10. No FAIL_STOP path was entered. No ambiguous receiver failure occurred.
+
+### Dead Ends and Rejected Work
+
+1. No product manifest or proof driver was committed. The user requested the smallest product diff and did not request committed tests or deployment files.
+2. No new source edit followed the final post-commit critic gate. Runtime-only concerns were resolved through evidence, not speculative code.
+3. An end-to-end speedup claim is rejected. Current sender comparison dominates the changed pass.
+4. A trusted signed provenance claim is rejected. Immutable identity is proven, but trust is not.
+5. A visual or MTP synchronization claim is rejected. The proof synchronizes 320 language tensors only.
+6. A live Megatron actor claim is rejected. The sidecar uses a checkpoint-backed iterator and constructs the updater Namespace directly.
+7. A pristine-base performance comparison claim is rejected. The full control uses the candidate image so both paths share compatible source and patch state.
+8. Deleting the final Pods is deferred. The user asked for a demonstrable result, and the live servers are useful for inspection.
+9. Pushing the branch or refs/notes/commits is deferred because the user did not request a push.
+
+### Hints for Future Agents
+
+1. Read every Git note before changing this branch. All 31 commits after pr-360 have notes.
+2. Reproduce with image index sha256:ebad39070cd451e9061eedeac5f23a1d84179456151720439f29b67e8f6c741c.
+3. Use explicit Kubernetes context inference-dev-eu-n-04a for every cluster command.
+4. Resolve exact object UIDs before deleting any proof object.
+5. Preserve /mnt/local/vime-delta-poc/evidence before moving the proof to another node.
+6. ConfigMaps are mutable. Recompute their file hashes before trusting a later reproduction.
+7. Pod Ready is false after sidecar completion. Check the sidecar exit code, verifier result, vLLM container state, and /health separately.
+8. The full control produces 79 visual-module failed-load warnings per pass because only language tensors are supplied.
+9. The first sparse synchronization emits values plus int32 indices and is larger than full BF16 values.
+10. Subsequent sparse updates can emit zero bytes or only changed index/value pairs.
+11. _IPC_UPDATE_OWNERS must retain the packed CUDA allocation until acknowledgement and barriers complete.
+12. The receiver clone before view conversion prevents lifetime and alignment defects.
+13. The current O(N) CPU comparison is the next performance bottleneck.
+14. A trainer-produced dirty-range or changed-tensor manifest is the most direct path to an end-to-end speedup.
+15. Preserve separate receiver, comparison, checkpoint-scan, and total-wall metrics in larger-model benchmarks.
+16. The branch and Git notes are local. Nothing was pushed.
+
+### Codebase Discoveries
+
+1. SparseIPCWeightTransferEngine can mutate the vLLM model's own parameter storage without sharing a Python tensor object or PID namespace with the sidecar.
+2. The producer publishes CUDA IPC storage. The receiver reconstructs that storage and applies validated index/value pairs to its own live allocations.
+3. The changed direct request requires only two int32 indices and two BF16 values.
+4. Fused linear-attention in_proj_b and in_proj_a map to flattened offsets zero and 16,384 for the exact checkpoint.
+5. Full IPC fallback warnings reveal the difference between a language-only iterator and the conditional-generation receiver's visual module.
+6. Receiver-only sparse application is materially faster, but producer-side comparison currently overwhelms that saving.
+7. The immutable image index, ARM64 manifest, config, labels, BuildKit metadata, runtime imageID, source hashes, ConfigMap hashes, and evidence hashes form a reproducible identity chain without forming a trusted signature chain.
+
+### Open Questions
+
+1. How should a live Megatron actor expose dirty tensors or dirty ranges without scanning every element on CPU?
+2. Should the next proof exercise the complete CLI and actor routing rather than constructing the updater Namespace directly?
+3. How should visual and MTP tensor mappings be added without weakening the exact model-construction fence?
+4. How do sparse payload size and receiver time scale under tensor parallelism and multiple rollout engines?
+5. What repeated benchmark design should be used for larger models?
+6. Should proof ConfigMaps become immutable or content-addressed objects?
+7. Should registry signatures or a trusted builder identity be added for stronger supply-chain claims?
+8. When the user requests it, should the branch and refs/notes/commits be pushed together?
