@@ -1,0 +1,162 @@
+## Conversation
+The user asked for an end-to-end, speed-of-light sparse CUDA IPC delta proof on top of VIME PR 360. The user authorized the inference-dev-eu-n-04a Kubernetes cluster, the k3-k8s ARM64 BuildKit builder, the default-namespace private registry, and node-local NVMe. The user requires an incremental commit after every source change and a fresh family of harsh critics after every commit. Critics must focus on reducing changed lines while preserving functional correctness.
+
+Commit 092cfee6 constrained the exact one-rank Qwen3.5-0.8B route. Eight fresh critics then reviewed that commit and the cumulative pr-360...092cfee6 range. Most approved the image-build gate. Three reports found narrow issues that matter before live execution: custom YAML could erase its own rejection marker, fault-tolerance could replace a receiver while preserving stale sender snapshots, and a drained packed CUDA allocation remained referenced until the next allocation. This commit fixes those issues and reduces the nested vLLM patch without changing generated source.
+
+## Actions
+1. Read commit 092cfee6 and its complete Git note before changing source.
+2. Spawned eight fresh read-only critics after commit 092cfee6.
+3. Collected reports from Kuhn the 2nd, Schrodinger the 2nd, Arendt the 2nd, Feynman the 2nd, Lagrange the 2nd, Ramanujan the 2nd, Nietzsche the 2nd, and Turing the 2nd.
+4. Closed all eight critic agents after collecting their final reports.
+5. Appended the reconciled review family findings to the note on 092cfee6 before editing.
+6. Confirmed vime_validate_args applies custom YAML before final _validate_update_weight_args.
+7. Confirmed a YAML file could set update_weight_mode to delta and custom_config_path to null.
+8. Added data.pop("custom_config_path", None) before applying custom YAML keys.
+9. The original custom_config_path therefore remains present through final validation.
+10. Added use_fault_tolerance to the rejected delta configuration surfaces.
+11. Confirmed fault-tolerance recovery can create new rollout engines before the next update.
+12. Confirmed _delta_snapshot belongs to the sender and otherwise survives receiver replacement.
+13. Kept the exact proof fail-stop instead of adding receiver snapshot reconciliation.
+14. Traced _send_weight_chunks through _send_hf_params, _drain_ipc_updates, and the next iterator step.
+15. Confirmed local weight_refs retained the packed CUDA tensor after pending.clear.
+16. Confirmed the next _send_hf_params allocation occurred before that local variable was rebound.
+17. Replaced the two-step refs and weight_refs assignment with pending.append(self._send_hf_params(...)).
+18. Added del hf_named_tensors after each sent chunk is safely retained or drained.
+19. Traced HfWeightIteratorDirect across its yield boundary.
+20. Confirmed the generator retained hf_named_tensors while it prepared the next bucket.
+21. Changed the post-yield deletion to delete hf_named_tensors and megatron_full_params before the next bucket allocation.
+22. Preserved one in-flight request for delta and distributed transfers.
+23. Preserved four in-flight requests for ordinary colocated full IPC.
+24. Generated reduced-context diffs from exact patched vLLM source.
+25. Re-anchored the factory registration before the existing sparse_nccl registration.
+26. Narrowed the IPC import hunk to the closing packed import, removed blank lines, and the dataclass anchor.
+27. Narrowed the _load_weights hook hunk to the preceding append and following shutdown definition.
+28. Narrowed the sparse class hunk to the final response.raise_for_status line.
+29. Preserved the packed consumer hunk and generated implementation.
+30. Reduced docker/patch/latest/vllm.patch by 14 removed lines and five replacement lines in this commit.
+31. The complete commit has ten insertions and 22 deletions across four files.
+32. Ran Ruff on hf_weight_iterator_direct.py, update_weight_from_tensor.py, and arguments.py. It returned All checks passed.
+33. Ran py_compile on the same files. It passed.
+34. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py.
+35. All 24 focused tests passed.
+36. Ran a malicious custom-YAML smoke with update_weight_mode: delta and custom_config_path: null.
+37. The final validator rejected the configuration because the original custom path sentinel remained present.
+38. Ran an AST-isolated validator smoke.
+39. The exact route passed.
+40. use_fault_tolerance and custom_config_path each failed closed.
+41. Ran a weak-reference payload-lifetime smoke against the real _send_weight_chunks method body.
+42. The previous packed payload object was collected before the next _send_hf_params call.
+43. Ran git diff --check. It passed.
+44. Created a fresh detached worktree from exact vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34.
+45. Ran git apply --check --verbose for the complete nested patch. All eleven files passed.
+46. Applied the complete nested patch in the fresh worktree.
+47. Ran Ruff on generated factory.py, ipc_engine.py, packed_tensor.py, and sparse_nccl_engine.py. It returned All checks passed.
+48. Ran py_compile on those four generated files. It passed.
+49. Ran git diff --check in the generated vLLM worktree. It passed.
+50. Confirmed generated factory.py SHA-256 remains 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793.
+51. Confirmed generated ipc_engine.py SHA-256 remains 2d988e14613c15bd2c00a6c0522dfd2de10ff7fad4c70302d0645072c7d748cc.
+52. Confirmed generated packed_tensor.py SHA-256 remains 9ad38d497d6020f20f32ba6da4fcc906c110a1dd452704a162393d5df67977b7.
+53. Ran git diff --cached --check before commit. It passed.
+54. Committed only the four intended paths.
+55. No image, registry object, Kubernetes object, remote branch, pull request, or Git remote changed during this commit.
+
+## Errors & Mistakes
+1. The first multi-file apply_patch attempt failed because the arguments.py hunks were listed in descending file order.
+2. The exact error was: Failed to find expected lines in vime/utils/arguments.py around custom_config_path and rollout_external.
+3. Reordering the hunks by source position fixed the edit.
+4. The first minimized nested receiver hook used a zero-context replacement hunk.
+5. The complete nested patch check failed at ipc_engine.py line 277 with: patch does not apply.
+6. Ordinary git apply did not accept that zero-context hunk even though the deleted line was unique.
+7. The hook hunk was restored with nonblank weights.append and shutdown anchors.
+8. The second complete nested patch check passed.
+9. The first AST payload-lifetime smoke omitted torch from the isolated execution environment.
+10. The exact error was NameError: name 'torch' is not defined at the _send_weight_chunks return annotation.
+11. Adding the real torch module to the isolated environment fixed the smoke.
+12. No failed nested patch or smoke-only edit was committed.
+13. The initial combined verification shell from the previous commit could hide an intermediate nonzero command without set -e.
+14. Every combined verification shell for this commit used set -e where later commands could otherwise mask failure.
+15. No tracked test was changed.
+16. No live receiver transfer was attempted in this commit.
+
+## Dead Ends
+1. Deleting the existing standalone proof before integrated replacement evidence was rejected.
+2. The old proof remains the only completed evidence for distinct containers, distinct PID namespaces, matching CUDA UUIDs, stable data pointers, and successful post-update generation.
+3. Git history and notes do not replace a runnable proof before the new proof succeeds.
+4. Clearing _delta_snapshot on every connect was rejected.
+5. Reconnect can be part of ordinary lifecycle, and clearing would force an unnecessary cold transfer.
+6. Supporting fault-tolerance receiver replacement was rejected for this proof.
+7. The exact route rejects use_fault_tolerance and remains fail-stop.
+8. Retaining local refs and weight_refs variables was rejected because it overlaps drained packed storage with the next allocation.
+9. Deleting only the caller reference was insufficient because the generator also retained hf_named_tensors across yield.
+10. Deleting only the generator reference was insufficient because the caller retained sparse indices and values while requesting the next chunk.
+11. A zero-context nested receiver hook was rejected after ordinary git apply failed.
+12. Collapsing receiver validation onto long one-line expressions was rejected because it reduces readability and conflicts with formatter behavior.
+13. Removing first-sync runtime fences or hardcoding checkpoint completeness in runtime code was rejected.
+14. The integrated harness remains responsible for exact source completeness assertions.
+15. General retry recovery after an ambiguous receiver failure remains rejected.
+16. Replace the Pod after any ambiguous failure.
+
+## Hints for Future Agents
+1. Read this note and the notes on 092cfee6, 34736385, 1b05e40c, c44f40ab, and bcbe5894 before modifying the proof.
+2. Spawn a fresh critic family immediately after this commit and before building the image.
+3. Review exact commit e492ddcb and cumulative pr-360...e492ddcb.
+4. Delta now rejects custom configuration even if the YAML tries to set custom_config_path to null.
+5. Delta now rejects use_fault_tolerance.
+6. A new receiver must never be paired with an existing committed _delta_snapshot.
+7. The exact proof remains one actor, one rollout engine, one GPU, colocated, raw, dense, unquantized, and fail-stop.
+8. _send_weight_chunks must not keep a separate local reference to a drained packed tensor.
+9. HfWeightIteratorDirect must release both converted and gathered tensors before it allocates the next bucket.
+10. Keep del hf_named_tensors in the updater. It releases sparse indices and values before the generator prepares the next bucket.
+11. Keep one in-flight delta request.
+12. The nested patch now uses narrow nonblank anchors and applies with ordinary git apply.
+13. Do not regenerate the nested patch with zero context unless the build also uses --unidiff-zero. The approved build does not.
+14. Generated hashes are unchanged.
+15. Build from immutable base cw598e.registry.cwcr.cloud/dev/abatilo/vime-delta-poc@sha256:13a921347ded406727454e8c32760d847aae9b1ea16b5ca104c9c50b4546f0a0.
+16. Replace /root/vime with a complete Git archive of the final reviewed commit.
+17. Apply only factory.py, ipc_engine.py, and packed_tensor.py nested hunks.
+18. Verify imported VIME source resolves under /root/vime.
+19. Verify all three generated hashes in the image.
+20. Use explicit Kubernetes context inference-dev-eu-n-04a.
+21. The locally prepared ephemeral integrated harness is under /tmp/vime-sparse-e2e.WliQis.
+22. The harness files passed Ruff and py_compile but have not run inside the target image.
+23. The harness asserts 320 language-model tensors and 1,504,791,232 logical value bytes.
+24. It groups q/k/v, gate/up, qkv/z, and b/a in target storage order.
+25. It groups the two changed BF16 norm tensors so the second int32 slice starts at packed byte offset six.
+26. It records update request metadata, versions, generation, stable data pointers, source hashes, sidecar cgroup memory, worker PyTorch memory, and exact-device NVML memory.
+27. Treat any harness FAIL_STOP output as an ambiguous receiver state. Replace the Pod before retry.
+28. Run sparse cold, unchanged, and changed passes before the ordinary full IPC comparison.
+29. After replacement evidence succeeds, delete the 241-line old proof in a separate commit.
+30. Do not push the branch or refs/notes/commits without explicit user instruction.
+
+## Codebase Discoveries
+1. custom_config_path is mutable through the custom file unless explicitly removed from the overlay dictionary.
+2. Final delta validation runs after the custom overlay.
+3. use_fault_tolerance recovers the updatable receiver before weight synchronization.
+4. UpdateWeightFromTensor snapshot state is not receiver-scoped.
+5. A replacement receiver therefore requires either cold state or an explicit rejection.
+6. pending.clear releases the tuple stored in pending but cannot release a duplicate local variable.
+7. Python evaluates _send_hf_params and allocates the next packed tensor before it rebinds a prior refs or weight_refs local.
+8. HfWeightIteratorDirect remains suspended at yield with both hf_named_tensors and megatron_full_params in generator locals.
+9. The caller remains responsible for releasing its yielded reference before the generator resumes.
+10. The direct append and paired deletions remove both sides of the overlap.
+11. The nested patch can be reduced with nonblank anchors while retaining ordinary git apply compatibility.
+12. Zero-context deletion hunks are not accepted by the approved ordinary git apply path.
+13. The generated vLLM source hashes are byte-identical after nested patch reduction.
+14. The cumulative branch still contains the 241-line standalone proof pending replacement evidence.
+
+## Open Questions
+1. Will the next critic family approve e492ddcb for the immutable image build?
+2. Will the immutable base accept only the three selected nested hunks?
+3. Will the final image import VIME from the complete e492ddcb archive?
+4. Will the image runtime hashes match the three expected values?
+5. Will the prepared harness import every dependency from the final image?
+6. Will Ray preserve CUDA IPC handle payloads across the sidecar process boundary?
+7. Will cold sparse synchronization map all 320 tensors successfully?
+8. What peak sidecar cgroup and exact-device GPU memory will cold sparse synchronization use?
+9. Will the unchanged pass send zero update requests?
+10. Will the changed pass produce tensor_sizes [4, 2, 4, 2]?
+11. Will the receiver retain both selected parameter data pointers?
+12. Will generation succeed after every pass?
+13. What is the ordinary full IPC update time under identical lifecycle boundaries?
+14. How much faster is the two-element sparse change than the full IPC update?
+15. Can the old 241-line proof be deleted after integrated evidence succeeds?
