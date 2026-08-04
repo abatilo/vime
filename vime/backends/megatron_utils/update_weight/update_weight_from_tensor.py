@@ -36,7 +36,7 @@ from .update_weight_from_distributed import (
 )
 
 _MAX_COLOCATED_UPDATES_INFLIGHT = 4
-_AMBIGUOUS_IPC_UPDATES: list[tuple[list[ObjectRef], Any]] = []
+_IPC_UPDATE_OWNERS: dict[int, Any] = {}
 
 _QWEN35_PACKED_SHARDS = {
     ".self_attn.q_proj.": (".self_attn.qkv_proj.", (), None),
@@ -406,13 +406,12 @@ class UpdateWeightFromTensor:
     def _drain_ipc_updates(self, pending) -> None:
         if not pending:
             return
-        try:
-            ray.get([ref for refs, _ in pending for ref in refs])
-            if self._ipc_gather_group is not None:
-                dist.barrier(group=self._ipc_gather_group)
-        except BaseException:
-            _AMBIGUOUS_IPC_UPDATES.extend(pending)
-            raise
+        ray.get([ref for refs, _ in pending for ref in refs])
+        if self._ipc_gather_group is not None:
+            dist.barrier(group=self._ipc_gather_group)
+        for _, owner in pending:
+            if owner is not None:
+                _IPC_UPDATE_OWNERS.pop(id(owner), None)
         pending.clear()
         torch.cuda.ipc_collect()
 
@@ -455,6 +454,7 @@ def _send_to_colocated_engine(
         return [], None
 
     local_info, weight_ref = _build_packed_ipc_update_info(hf_named_tensors)
+    _IPC_UPDATE_OWNERS[id(weight_ref)] = weight_ref
 
     slot_size = dist.get_world_size(ipc_gather_group)
     if slot_size <= 1:
