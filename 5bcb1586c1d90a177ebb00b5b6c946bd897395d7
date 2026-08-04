@@ -1,0 +1,70 @@
+## Conversation
+
+The user asked for a speed-of-light, end-to-end proof of concept for sparse tensor updates from a sidecar into a colocated vLLM process. The user required the smallest functionally correct diff, frequent commits, and a fresh family of harsh critic agents after every commit. The critics must focus especially on removing changed lines without weakening functionality. The user explicitly said that comments and new unit tests are not necessary for this proof of concept. The wider branch already contains the sparse CUDA IPC implementation, an integrated VIME sender, a vLLM patch, argument wiring, and successful Kubernetes evidence for a previous branch commit.
+
+This commit follows post-commit review of 1ce46968. Four independent critic agents unanimously rejected that commit because it did not root CUDA IPC owners early enough. Commit 1ce46968 moved failed drain entries into a permanent quarantine only after `_send_to_colocated_engine` returned. The helper creates `weight_ref` before it performs process-group gathering, metadata serialization, and Ray submission. An exception in that interval could therefore release the final Python reference while a CUDA IPC handle had already escaped or was about to escape. The requested intent is fail-stop safety: after this process exports CUDA storage, it must retain that storage until every remote receiver acknowledges the update.
+
+## Actions
+
+1. Read the post-commit reviews for 1ce46968 and reconciled their common failure trace.
+2. Replaced `_AMBIGUOUS_IPC_UPDATES`, which stored failed pending lists, with `_IPC_UPDATE_OWNERS`, a process-global dictionary keyed by `id(weight_ref)`.
+3. Registered `weight_ref` in `_IPC_UPDATE_OWNERS` immediately after `_build_packed_ipc_update_info` returns. This placement is before world-size checks, process-group gathering, metadata serialization, Ray submission, and optional barriers.
+4. Simplified `_drain_ipc_updates`. It now waits for every Ray acknowledgement and the optional slot barrier. Only after both steps succeed does it remove each owner from `_IPC_UPDATE_OWNERS`, clear the bounded pending list, and call `torch.cuda.ipc_collect()`.
+5. Preserved the existing bounded queue and batch ordering. A failed acknowledgement or barrier raises before owner removal, so the process-global dictionary retains the CUDA storage.
+6. Used `dict.pop(id(owner), None)` because the same owner can appear in more than one local pending entry in a synthetic or retried call. This makes successful cleanup idempotent without adding another branch.
+7. Ran `git diff --check`; it completed with no output.
+8. Ran `python3.10 -m ruff check vime/backends/megatron_utils/update_weight/update_weight_from_tensor.py`; it reported `All checks passed!`.
+9. Ran `python3.10 -m py_compile vime/backends/megatron_utils/update_weight/update_weight_from_tensor.py`; it completed successfully.
+10. Ran the focused test command with `PYTHONPATH=.`. Pytest collected 25 tests and reported `25 passed, 2 warnings in 0.68s`. The test set was `tests/utils/test_update_weight_from_tensor.py`, `tests/test_megatron_argument_validation.py`, and `tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate`.
+11. Updated and ran `/tmp/vime-sparse-e2e.WliQis/quarantine_smoke.py`. The smoke simulates an exception during remote submission, an acknowledgement failure during drain, successful cleanup with a duplicate owner, and the merged Qwen metadata table. With `PYTHONPATH=.`, it reported `quarantine and merged metadata smoke passed`.
+12. Confirmed the staged change was exactly one file with eight insertions and eight deletions.
+
+## Errors & Mistakes
+
+The previous commit, 1ce46968, implemented permanent retention too late. It retained owners only after `_send_to_colocated_engine` returned and a later drain failed. It did not cover exceptions after CUDA IPC metadata creation but before the helper returned. Four critic agents independently found this error. That design was replaced instead of patched with another exception layer.
+
+The first standalone smoke invocation used `python3.10 /tmp/vime-sparse-e2e.WliQis/quarantine_smoke.py` without `PYTHONPATH=.`. Python placed the script directory on `sys.path` and failed with `ModuleNotFoundError: No module named 'vime'`. The repository tests were unaffected because pytest added the repository root. The smoke was rerun with `PYTHONPATH=.` and passed.
+
+The successful test run emitted two known warnings. PyTorch warned that `pynvml` is deprecated. VIME warned that the local macOS environment lacks `megatron.core.distributed`, so its optional gradient-coalescing patch was not applied. Neither warning affected these focused sender tests.
+
+## Dead Ends
+
+The post-return quarantine in 1ce46968 is rejected. Catching exceptions only in `_drain_ipc_updates` cannot protect storage when `_send_to_colocated_engine` fails after building IPC metadata and before returning ownership to its caller.
+
+Adding try and except blocks around every gather, serialization, and submission operation was considered unnecessary. Early process-global registration covers all of those paths with fewer branches and fewer changed lines.
+
+Retry and resume behavior after an ambiguous update remains intentionally unsupported. Reusing the same sender process after an acknowledgement failure could mix model generations. The proof of concept uses fail-stop behavior and permanent retention for ambiguous owners.
+
+## Hints for Future Agents
+
+Treat `_IPC_UPDATE_OWNERS` as a correctness root, not a cache. Do not weaken it to a local variable or a weak reference. CUDA storage must remain alive after its IPC metadata leaves the sender process.
+
+The safe release point is after both Ray acknowledgement and the optional `_ipc_gather_group` barrier succeed. Do not remove owners before either operation.
+
+On failure, the current sender object can still raise to its caller, but the module-global dictionary intentionally leaks the ambiguous owner until process exit. This is preferable to use-after-free or silent mixed-generation weights in this proof of concept.
+
+`pending` contains tuples of remote references and an optional owner. Distributed updates can use `None` as the owner. The cleanup loop must continue to skip `None`.
+
+The branch contains a nested vLLM source patch in `docker/patch/latest/vllm.patch`. The exact production image must apply that patch to vLLM v0.25.1 commit `752a3a504485790a2e8491cacbb35c137339ad34`. Do not test only the host-side VIME checkout.
+
+Every Kubernetes command for this work must use `--context inference-dev-eu-n-04a`. Previous successful evidence used the private registry `cw598e.registry.cwcr.cloud/dev` and the remote `k3-k8s` BuildKit builder.
+
+## Codebase Discoveries
+
+The exporter creates `weight_ref` inside `_build_packed_ipc_update_info`, before any collective or remote call. Process-global registration immediately after that function is the earliest simple ownership boundary available without changing the builder interface.
+
+The sender drains updates in batches of `_MAX_COLOCATED_UPDATES_INFLIGHT`. Successful drain is therefore the existing acknowledgement boundary and does not require a new protocol message.
+
+`dict.pop(key, None)` permits duplicate pending references to the same owner while preserving a short cleanup loop. The source rewrite is line-neutral: eight insertions and eight deletions.
+
+The cumulative product diff against `pr-360` before this commit had 204 additions and 19 deletions. This line-neutral correction does not expand that total.
+
+## Open Questions
+
+Fresh post-commit critic review is still required by the user. No critic has reviewed commit 5bcb1586 at the time this note was attached.
+
+The immutable container image still represents commit 017629a8. A new image must be built from commit 5bcb1586 or a later reviewed commit before final live verification.
+
+The integrated sparse update and full IPC control must be repeated with the final immutable image. The prior live proof remains valid only for commit 017629a8.
+
+Large-model benchmarking is deferred. The current acceptance target is a decisive small-model proof with exact tensor values, stable parameter pointers, generation change, and sparse-versus-full timing evidence.
