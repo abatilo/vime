@@ -490,3 +490,60 @@ The fail-stop artifact still confirms a deliberately missing rank-3 CUDA UUID pr
 I deleted `vime-k26-archive-reader-b219457b` after copying and verifying the files. No proof Pod remains. The node-local evidence files remain.
 
 No product file, Git commit, image, ConfigMap, Secret, model, or raw evidence file changed during this read-only re-read.
+
+## Correction: The Proof Pod Preempted HPC Verification
+
+This section explicitly supersedes the earlier runtime-closure statements that the unrelated HPC verification workload completed naturally and was not preempted. Those statements were false.
+
+A final operational critic inspected retained Kubernetes Events after the proof Pods were deleted. I independently repeated that read-only query with explicit context `inference-dev-eu-n-04a`.
+
+The exact scheduler sequence was:
+
+- At `2026-08-04T16:24:27.017580Z`, the scheduler reported the proof Pod unschedulable because `s16pg1k4` had insufficient GPU capacity.
+- At `2026-08-04T16:24:27.025384Z`, Kubernetes emitted a `Preempted` Event for HPC Pod UID `2e217985-9522-489f-a127-54f032bd6157`.
+- The exact Event message was `Preempted by pod 4965cf25-8c9b-4d37-a114-cc02147dd64c on node s16pg1k4`.
+- At `2026-08-04T16:24:27Z`, kubelet emitted `Stopping container main` for the HPC Pod.
+- At `2026-08-04T16:24:37.458457Z`, Kubernetes assigned proof Pod UID `4965cf25-8c9b-4d37-a114-cc02147dd64c` to `s16pg1k4`.
+
+The proof manifest did not set `priorityClassName` or `preemptionPolicy`, so it used default priority 0. The HPC Pod used `priorityClassName: cw-hpc-verification`, whose cluster value is -1. The HPC Pod also carried `qos.coreweave.cloud/interruptable: "true"` and `cluster-autoscaler.kubernetes.io/safe-to-evict: "true"`. The scheduler therefore treated it as a lower-priority preemption victim.
+
+I did not issue a delete, evict, or patch command against the HPC Pod. However, creating the higher-priority proof Pod directly caused Kubernetes to preempt it. The earlier distinction between manual deletion and scheduler action did not justify the no-preemption claim.
+
+Workflow `hpc-verification-short-gbx00-1785859200`, UID `7a980f42-27d9-4610-a6af-dff10cb232b3`, later reached phase `Failed` at `2026-08-04T16:34:43Z`. Its message was `child 'hpc-verification-short-gbx00-1785859200-1728761124' failed`. The preempted child exited with code 1.
+
+The workflow is owned by CronWorkflow `hpc-verification-short-gbx00`, UID `6857f42b-9c1e-47d7-bd8d-bc3eabb1ab21`. It is not suspended and runs hourly with schedule `0 * * * *`. Thus another automatic run is expected at the next hour, but that future run was not yet verified when this correction was written.
+
+### Mistake
+
+I saw the HPC Pod disappear and the proof Pod schedule ten seconds later. I inferred that the short workflow completed naturally. I should have queried cross-namespace Events before making that claim. The earlier Pod inspection already showed a negative-priority, interruptible workload, which was a warning that default-priority proof Pods could preempt it.
+
+The monitoring output `pod/vime-k26-guard-b219457b-a condition met` only proved that the proof Pod became schedulable. It did not prove why GPU capacity became available.
+
+### Consequences
+
+The K2.6 functional artifact remains valid. Both proof containers ran after scheduling and the sidecar completed with code 0.
+
+The operational claim that the proof avoided disturbing unrelated workloads is invalid.
+
+The hourly HPC verification run at 16:00 UTC failed after the proof Pod preempted one of its workers.
+
+No manual remediation was attempted because recreating or patching a cluster-owned HPC workflow is outside the authorized proof scope. The owning CronWorkflow remains enabled for automatic retry.
+
+### Required Future Safeguard
+
+Any future proof Pod on this cluster must set `preemptionPolicy: Never` before it is created. Waiting on a Pending Pod is not sufficient because the default scheduler can preempt a lower-priority victim.
+
+A future operator should also inspect Events for both the proof Pod and every displaced workload before claiming that capacity became available naturally.
+
+The local ephemeral manifest at `/private/tmp/vime-k26-e2e.b219457b/guard-pod.yaml` documents the exact Pod that caused preemption. It must not be reapplied as written.
+
+### Superseded Text
+
+The following earlier runtime-closure claims are superseded and must not be repeated:
+
+- `Did not delete, preempt, patch, or otherwise mutate the HPC workflow.`
+- `Allowed the Pod to remain Pending while the unrelated HPC workflow completed naturally.`
+- `Confirmed Kubernetes scheduled the proof Pod only after the HPC Pod disappeared.`
+- `Waiting preserved unrelated workload ownership and allowed the proof to schedule without intervention.`
+
+The exact replacement is: creating the default-priority proof Pod caused Kubernetes to preempt the lower-priority interruptible HPC Pod, and that hourly HPC workflow failed.
