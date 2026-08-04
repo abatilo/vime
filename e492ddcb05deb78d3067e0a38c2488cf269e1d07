@@ -160,3 +160,34 @@ Commit 092cfee6 constrained the exact one-rank Qwen3.5-0.8B route. Eight fresh c
 13. What is the ordinary full IPC update time under identical lifecycle boundaries?
 14. How much faster is the two-element sparse change than the full IPC update?
 15. Can the old 241-line proof be deleted after integrated evidence succeeds?
+
+## Critic Review After Commit
+
+### Review Family
+1. Anscombe the 2nd audited CUDA object lifetimes.
+2. Kepler the 2nd audited custom YAML, fault tolerance, and fail-stop fences.
+3. Halley the 2nd audited ordinary nested patch application and generated equivalence.
+4. James the 2nd audited sparse snapshots, versions, offsets, dtypes, shapes, and completeness.
+5. Lovelace the 2nd audited ordinary full IPC compatibility.
+6. Pascal the 2nd acted as the immutable derivative-image build gate.
+7. Noether the 2nd audited cumulative line reduction and evidence retention.
+8. Fermat the 2nd acted as the final adversarial reconciler.
+
+### Verdict
+1. All eight critics approved the derivative image build.
+2. No critic confirmed a remaining functional build blocker.
+3. This approval does not cover live CUDA IPC proof acceptance, deployment, merge, or performance claims.
+
+### Accepted Findings
+1. The direct pending append, caller deletion, and iterator deletion close the confirmed CUDA lifetime overlap.
+2. The custom path sentinel and use_fault_tolerance rejection protect the fail-stop receiver contract.
+3. Ordinary full IPC retains four in-flight requests and its prior version behavior.
+4. The current nonblank nested patch anchors must remain.
+5. The three optional nested index metadata lines can be deleted without affecting ordinary git apply or generated source.
+6. The index-line deletion will be a separate mechanical reduction commit before the image build.
+7. The old 241-line standalone proof must remain until integrated replacement evidence succeeds.
+
+### Rejected or Deferred Findings
+1. No runtime source line deletion was confirmed safe before the image build.
+2. The 241-line proof deletion remains deferred until the integrated proof confirms process separation, CUDA UUID identity, stable allocations, exact mutation, and successful generation.
+3. The live cold, unchanged, and changed passes remain required before any proof or performance claim.
