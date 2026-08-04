@@ -120,3 +120,82 @@ Will the final timings remain close to the previous 12-byte sparse and 150479123
 The integrated harness proves an exact checkpoint iterator through the real updater and vLLM receiver. A later milestone may still need a live Megatron training actor if the user requires converter-level proof.
 
 The current benchmark compares sparse IPC application against full IPC application. Disk reload and process restart remain separate mechanisms and are not measured by this proof.
+
+## Critic Review After Commit
+
+### Review Family and Verdict
+
+1. Eight fresh read-only agents reviewed exact commit baf44dd9 and cumulative `pr-360...baf44dd9`.
+2. Linnaeus the 2nd audited CUDA IPC ownership and unconditional owner cleanup.
+3. Ampere the 2nd audited Qwen packed ordering, actual tensor geometry, and dynamic offsets.
+4. Kierkegaard the 2nd audited pinned vLLM receiver semantics and pointer stability.
+5. Faraday the 2nd audited VIME argument, actor, transport, and full-mode compatibility.
+6. Averroes the 2nd audited lifecycle order, barriers, versions, snapshots, and fail-stop behavior.
+7. Franklin the 2nd audited the cumulative diff and removable lines.
+8. Bohr the 2nd audited the retained proof harness and exact evidence boundary.
+9. Einstein the 2nd acted as final adversarial reconciler.
+10. All eight reviewers returned GO for the immutable-image build gate.
+11. No reviewer found a blocking source defect.
+12. Every reviewer left the worktree unchanged and clean.
+
+### Confirmed Correctness
+
+1. Packed CUDA storage is rooted before serialization, collectives, or Ray submission.
+2. Owner release occurs only after remote acknowledgement and the optional slot barrier.
+3. `pop(id(None), None)` cannot remove a live registered tensor and safely handles distributed-only entries.
+4. Duplicate owner entries clean up idempotently because `dict.pop` uses a default.
+5. Exceptions before acknowledgement retain ambiguous storage until process exit and leave generation paused.
+6. The receiver clones imported bytes before typed views and therefore preserves alignment for alternating int32 and BF16 slices.
+7. The receiver validates paired names, target parameters, bounds, and strict ordering before applying prepared patches.
+8. `index_copy_` mutates existing parameter storage and preserves parameter pointers.
+9. Snapshot and committed version state publish only after receiver completion.
+10. The exact accepted topology remains one actor GPU and one colocated rollout GPU with no external, distributed, MTP, quantized, custom, prefill, or fault-tolerant route.
+11. The actual q, k, and v source shapes are `(4096, 1024)`, `(512, 1024)`, and `(512, 1024)`.
+12. The 4096-row q projection is expected because Qwen3.5 enables the attention output gate and doubles query output width.
+13. Dynamic predecessor sizes produce q start 0, k start 4194304, and v start 4718592.
+14. Linear-attention qkv and z use offset 6291456. Linear-attention b and a use offset 16384.
+15. The folded shape check preserves all four exact linear-attention shape fences.
+
+### Accepted Final Reduction
+
+1. Delete the `break` after packed target replacement and offset application in `_make_sparse_updates`.
+2. The loop tests the unchanged original source `name`, not the replaced target name.
+3. All nine source patterns are pairwise distinct.
+4. Therefore, no later table entry can match after the one intended entry applies.
+5. Removing the break saves one cumulative added line without changing target name, offset, ordering, or error behavior.
+
+### Rejected or Deferred Changes
+
+1. Do not replace dynamic offsets with constants.
+2. The previously proposed constants were wrong, and exact shape fences for every source would erase the claimed simplification.
+3. Do not remove `_delta_sizes`, the owner registry, snapshot guard, role override fence, custom-config sentinel, topology fences, receiver clone, receiver validation, or one-inflight delta limit.
+4. Do not edit stale disk-delta help text as part of this proof. It is non-blocking and unrelated to the verified route.
+5. The trusted receiver remains fail-stop rather than transactional. A malformed later pair can fail after an earlier mutation, but generation remains paused.
+
+### Verification During the Gate
+
+1. All 25 focused VIME tests passed.
+2. One reviewer ran 51 additional vLLM-engine tests successfully.
+3. Ruff, Python compilation, `git diff --check`, and the ownership smoke passed.
+4. The main agent created a fresh detached checkout of exact vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34.
+5. The complete nested patch passed `git apply --check --whitespace=error-all` and applied normally.
+6. Ruff and Python compilation passed for the generated factory, IPC engine, packed tensor, and sparse NCCL engine files.
+7. Generated SHA-256 values matched 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793, 2d988e14613c15bd2c00a6c0522dfd2de10ff7fad4c70302d0645072c7d748cc, and 9ad38d497d6020f20f32ba6da4fcc906c110a1dd452704a162393d5df67977b7.
+8. The temporary detached checkout was removed after verification.
+9. An earlier `git apply --check` command first used an already-patched vLLM worktree and failed because every hunk was already present. A fresh exact checkout corrected that diagnostic mistake and passed.
+
+### Evidence Boundary
+
+1. Existing Kubernetes evidence uses commit 017629a8 and does not finalize baf44dd9.
+2. The final image must bind commit ID, Git tree, updater source hash, nested vLLM hashes, registry digest, and runtime image ID.
+3. The final proof will exercise the real updater and vLLM receiver with a checkpoint-backed iterator.
+4. It will not prove a live Megatron-to-HF conversion, equality of every receiver tensor, changed generated text, disk-reload performance, large-model performance, or production recovery.
+5. Sparse and ordinary full IPC controls must run from the same exact final image before final acceptance.
+
+### Required Next Step
+
+1. Delete only the accepted packed-name-loop break.
+2. Run static checks, focused tests, and the ownership smoke.
+3. Commit that one-line reduction with a complete Git note.
+4. Spawn a final fresh critic family after the commit.
+5. Build the immutable image only after that final review gate passes.
