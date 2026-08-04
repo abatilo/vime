@@ -135,3 +135,84 @@ The user required a minimal end-to-end sparse CUDA IPC delta implementation with
 4. Will the final live sparse proof reproduce cold, unchanged, and two-element changed success from the exact new commit?
 5. Should a later production implementation expose an explicit receiver quarantine or replacement signal to an external controller?
 6. Should receiver-side full transaction support be considered if same-Pod retry or resume becomes a requirement?
+
+## Critic Review After Commit
+
+### Review Family
+1. Four fresh sequential read-only critics reviewed exact commit 1ce469685b4098d303708f19172aa0a391f3997a after the commit and before any image build or further source edit.
+2. Reviewer 1 audited process-lifetime ownership, BaseException handling, pending cleanup, fail-stop semantics, and smaller alternatives.
+3. Reviewer 2 audited an exact early-owner registry proposal across single-rank, multi-rank leader, multi-rank nonleader, placeholder, distributed-only, hybrid, cancellation, and success paths.
+4. Reviewer 3 independently audited iterator exceptions, hybrid failure, repeated owners, multi-rank barriers, merged Qwen3.5 metadata, the full-mode default, and cumulative line count.
+5. Reviewer 4 acted as the final gate and audited object ID reuse, duplicate owners, batch ordering, helper exceptions, every topology path, fail-stop invariants, and line minimality.
+6. Every reviewer left HEAD, the index, and the worktree unchanged and clean.
+
+### Unanimous Verdict
+1. All four reviewers returned NO-GO for current commit 1ce46968.
+2. All four reviewers approved the same exact early-owner registry replacement.
+3. All four reviewers approved the merged Qwen3.5 metadata.
+4. All four reviewers approved getattr(args, "update_weight_mode", "full") as the correct historical compatibility behavior.
+5. No reviewer requested restoration of the deleted standalone proof.
+
+### Blocking Finding
+1. _build_packed_ipc_update_info creates weight_ref inside _send_to_colocated_engine.
+2. CUDA IPC metadata can then escape through direct RPC submission, serialization, gather, merge, or leader RPC submission.
+3. In a hybrid path, the later distributed transfer can also fail after colocated IPC submission.
+4. The current code does not move weight_ref into the caller's pending list until _send_hf_params returns.
+5. The current _AMBIGUOUS_IPC_UPDATES quarantine only receives owners when _drain_ipc_updates raises.
+6. A synchronous RPC exception, gather or merge failure, distributed follow-on failure, iterator exception, cancellation, KeyboardInterrupt, or other BaseException before helper return can therefore unwind before the owner reaches pending.
+7. The exported CUDA allocation can then be released while the receiver may still be opening or cloning it.
+8. The process-lifetime ownership boundary must begin before any IPC metadata can escape, not only at drain time.
+
+### Approved Exact Correction
+1. Replace _AMBIGUOUS_IPC_UPDATES with _IPC_UPDATE_OWNERS: dict[int, Any].
+2. Immediately after _build_packed_ipc_update_info returns, register weight_ref by object identity.
+3. Registration must occur before world-size lookup, serialization, gather, merge, direct RPC, leader RPC, or any later hybrid distributed transfer.
+4. Remove the try-except from _drain_ipc_updates.
+5. Keep ray.get for every pending ObjectRef.
+6. Keep the optional IPC gather barrier after ray.get.
+7. After ray.get and the optional barrier both succeed, remove each non-None pending owner from _IPC_UPDATE_OWNERS by id.
+8. Use pop(id(owner), None) so repeated mock owners in one batch do not fail cleanup.
+9. Clear pending only after deregistration.
+10. Call torch.cuda.ipc_collect only after pending clears on the acknowledged success path.
+11. Any exception or cancellation before that boundary naturally bypasses deregistration and leaves the owner rooted until process exit.
+12. No explicit try-except, poison latch, retry state, resume state, or recovery state machine is required.
+
+### Path Audit
+1. Single-rank submission is safe because registration precedes remote submission and cleanup follows acknowledgement.
+2. Multi-rank leader submission is safe because registration precedes serialization, gather, merge, and remote submission.
+3. Multi-rank nonleader submission is safe because the optional slot barrier follows the leader's ray.get acknowledgement.
+4. Placeholder ranks are safe because an absent gather group returns before any packed storage is built.
+5. Distributed-only paths are safe because no colocated packed owner exists and None cleanup is skipped.
+6. Hybrid paths are safe because the colocated owner is registered before the distributed send can fail.
+7. Iterator exceptions are safe because all previously built packed owners remain globally registered until their acknowledged drain.
+8. Cancellation and BaseException are safe because any unwinding before acknowledgement bypasses deregistration.
+9. Success does not leak because every acknowledged owner is popped before ipc_collect.
+10. Object ID reuse is safe because the dictionary value strongly retains the object until deregistration.
+11. Duplicate owners in tests are safe because pop uses a default.
+12. Reusing the exact same mock owner after a failed update could remove an older registration, but same-process continuation violates the explicit fail-stop and no-retry contract.
+
+### Line Minimality
+1. Reviewer 1 found the early registry smaller and stronger than the drain-only try-except.
+2. Reviewer 3 calculated that the registry rewrite reduces cumulative diff churn by six changed lines.
+3. Reviewer 4 found the transformation line-neutral in final physical file length.
+4. No reviewer found a smaller practical alternative that closes all pre-pending exposure windows.
+5. Never deregistering owners was rejected because successful updates would eventually exhaust memory.
+6. Adding multiple early exception handlers was rejected because it is larger and still easier to miss a path.
+7. Hard process exit was rejected as unnecessarily disruptive.
+8. Moving build, registration, and submission into the caller was rejected as a larger restructuring.
+
+### Other Confirmed Behavior
+1. The merged Qwen3.5 table preserves all nine keys, order, packed targets, predecessors, four exact shapes, and every offset.
+2. Shape validation remains before flattening, dtype validation, snapshots, and unchanged-tensor exit.
+3. Missing update_weight_mode selects ordinary ipc.
+4. An explicit delta value selects sparse_ipc.
+5. The exact delta route remains fail-stop and rejects fault tolerance.
+6. No same-receiver retry or resume is allowed after an ambiguous failure.
+
+### Required Next Step
+1. Append this review to the Git note on 1ce46968 before editing.
+2. Implement only the unanimously approved early-owner registry replacement.
+3. Preserve the merged metadata and compatibility fix unchanged.
+4. Run static checks, focused tests, the historical compatibility test, and explicit early-failure ownership smokes.
+5. Commit the correction with a verbose Git note.
+6. Spawn a fresh harsh critic family after that commit and before the final image build.
