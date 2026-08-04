@@ -457,3 +457,36 @@ The final six-agent read-only critic family was still running when this note sec
 The proof does not establish sparse updates for pipeline, prefill-context, data, or expert layouts beyond the guarded TP-only worker world.
 
 The proof updates two selected replicated tensors. A production integration still needs the training-side changed-tensor stream, naming and sharding contract, orchestration, authorization, retries, and fail-stop replacement policy.
+
+## Independent Paired-Benchmark Re-Read
+
+After the corrected-image closure, I created one additional short-lived read-only Pod named `vime-k26-archive-reader-b219457b`. It mounted `/mnt/local/vime-delta-poc/evidence` read-only on `s16pg1k4` and requested no GPU.
+
+The reader confirmed these retained artifacts:
+
+- `/evidence/k26-ec7f8dca/vime-k26-benchmark-ec7f8dca-a.json`, 1,542,954 bytes.
+- `/evidence/k26-ec7f8dca/vime-k26-failstop-ec7f8dca-b-816e18c0-b157-4619-8cc0-8e2235c03645-failstop.json`, 7,882 bytes.
+- `/evidence/k26-b219457b/vime-k26-guard-b219457b-a.json`, 72,236 bytes.
+
+I copied the old benchmark to `/private/tmp/vime-k26-benchmark-ec7f8dca-a.json`. Its SHA-256 is `8ef663a905cb80ed6a939537ba9b2d803c3c413f6d3f8f3fa38830fcd00c04bb`.
+
+I copied the old fail-stop artifact to `/private/tmp/vime-k26-failstop-ec7f8dca-b.json`. Its SHA-256 is `0558c6a69ef14ad36f461aa45536a567b99f15195ecb1b9f4f199f1c08fee2c3`.
+
+I then recalculated benchmark statistics directly from the five sparse and five full totals instead of trusting the stored summary. The direct assertion verified:
+
+- Five sparse trials.
+- Five full reload trials.
+- Sparse totals of 2392.078623, 2350.008319, 2298.341696, 2361.040962, and 2413.077988 ms.
+- Full totals of 431404.977651, 438978.388852, 434969.218358, 446343.066548, and 436106.355048 ms.
+- Sparse median of 2361.040962 ms.
+- Full median of 436106.355048 ms.
+- Ratio of medians of 184.7093557744044x.
+- Sparse was faster in all five index-paired trials.
+- Stored sparse-versus-full output log-probability maximum delta was 0.0.
+- The recalculated values exactly matched the artifact summary.
+
+The fail-stop artifact still confirms a deliberately missing rank-3 CUDA UUID produced HTTP 500, left ranks 0 through 2 on B, left rank 3 on A, kept successful receivers active, and left the server paused. This supports caller-enforced Pod replacement after partial failure. It does not support rollback.
+
+I deleted `vime-k26-archive-reader-b219457b` after copying and verifying the files. No proof Pod remains. The node-local evidence files remain.
+
+No product file, Git commit, image, ConfigMap, Secret, model, or raw evidence file changed during this read-only re-read.
