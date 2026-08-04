@@ -1,0 +1,66 @@
+## Conversation
+The user requires the smallest functional proof-of-concept diff. Every commit must receive a verbose Git note and a fresh harsh critic family. Eight critics reviewed commit e492ddcb. All eight approved the derivative image build. Two independent patch reviewers found that the three newly appended nested diff index metadata lines were optional. This commit removes only those three lines before the image build.
+
+## Actions
+1. Read commit e492ddcb and its complete Git note.
+2. Collected final reports from eight post-e492ddcb critics.
+3. Closed all eight critic agents.
+4. Appended their reconciled findings to the note on e492ddcb.
+5. Confirmed the suggested reduction affects only nested patch metadata.
+6. Removed the index line for vllm/distributed/weight_transfer/factory.py.
+7. Removed the index line for vllm/distributed/weight_transfer/ipc_engine.py.
+8. Removed the index line for vllm/distributed/weight_transfer/packed_tensor.py.
+9. Kept every diff header, source path, destination path, hunk header, nonblank anchor, and behavior-bearing line.
+10. Ran git diff --check. It passed.
+11. Created a fresh detached worktree from exact vLLM commit 752a3a504485790a2e8491cacbb35c137339ad34.
+12. Ran ordinary git apply --check --verbose for the complete eleven-file nested patch. It passed.
+13. Applied the complete nested patch with ordinary git apply.
+14. Ran git diff --check in the generated vLLM worktree. It passed.
+15. Confirmed generated factory.py SHA-256 remains 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793.
+16. Confirmed generated ipc_engine.py SHA-256 remains 2d988e14613c15bd2c00a6c0522dfd2de10ff7fad4c70302d0645072c7d748cc.
+17. Confirmed generated packed_tensor.py SHA-256 remains 9ad38d497d6020f20f32ba6da4fcc906c110a1dd452704a162393d5df67977b7.
+18. Staged only docker/patch/latest/vllm.patch.
+19. Ran git diff --cached --check. It passed.
+20. Committed exactly three deletions and no additions.
+21. No runtime Python source changed.
+22. No image, registry object, Kubernetes object, remote branch, pull request, or Git remote changed.
+
+## Errors & Mistakes
+None.
+
+## Dead Ends
+1. Removing required diff headers or hunk anchors was rejected.
+2. Zero-context hunks remain rejected because ordinary git apply previously failed on the receiver hook.
+3. Deleting the 241-line standalone proof remains deferred until integrated replacement evidence succeeds.
+4. No formatter, test, or runtime change was needed for metadata-only deletion.
+
+## Hints for Future Agents
+1. Read this note and the notes on e492ddcb and 092cfee6 before modifying the nested patch.
+2. Spawn a fresh critic family immediately after this commit and before building the image.
+3. Review exact commit 017629a8 and cumulative pr-360...017629a8.
+4. The three appended nested vLLM file sections intentionally omit index metadata.
+5. Ordinary git apply accepts the indexless sections.
+6. Generated source and hashes are identical to e492ddcb.
+7. Keep the current nonblank anchors.
+8. The immutable build context prepared for e492ddcb is stale because its revision and archived patch predate this commit.
+9. Regenerate the complete Git archive from 017629a8 after critic approval.
+10. Use the immutable base digest and apply only factory.py, ipc_engine.py, and packed_tensor.py.
+11. The ephemeral live harness remains under /tmp/vime-sparse-e2e.WliQis.
+12. Use explicit Kubernetes context inference-dev-eu-n-04a.
+13. Treat any ambiguous transfer failure as fail-stop and replace the Pod.
+14. Delete the 241-line old proof only after integrated evidence succeeds.
+15. Do not push the branch or refs/notes/commits without explicit user instruction.
+
+## Codebase Discoveries
+1. Git index metadata is optional for ordinary unified patch application.
+2. The nested patch does not rely on old or new blob IDs.
+3. The three generated files remain byte-identical without index lines.
+4. The complete eleven-file patch remains ordinarily applyable.
+
+## Open Questions
+1. Will the post-commit critic family approve 017629a8 for the derivative image build?
+2. Will the regenerated immutable build context contain only committed 017629a8 source?
+3. Will remote BuildKit produce the expected ARM64 image and immutable digest?
+4. Will the integrated sparse proof pass cold, unchanged, and changed synchronization?
+5. Will the ordinary full IPC comparison pass?
+6. Can the old 241-line proof then be deleted?
