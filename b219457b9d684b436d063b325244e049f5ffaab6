@@ -258,3 +258,202 @@ No code commit was created for the rejected experiment. After restoration, the s
 ## Hints for Future Agents
 
 Do not remove this conditional solely because `dict.update({})` is a no-op. The receiver dictionary may be absent on deliberately partial objects when `snapshots` is empty. Any future reduction must either change that construction invariant or update all affected fixtures and callers. That broader change is not justified for this proof of concept.
+
+## Corrected Image and K2.6 Runtime Closure
+
+### Conversation
+
+The user asked for a complete Kimi K2.6-scale proof of the sparse CUDA IPC sidecar path. The required outcome was an end-to-end update of selected live vLLM tensors from another container in the same Kubernetes Pod, without a full reload. The user also required before-and-after inference, a paired full-reload comparison, minimal product changes, frequent commits, extremely verbose Git notes, and harsh line-minimization critics after every commit.
+
+The committed implementation had already passed its post-commit critic family. One final critic suggestion proposed replacing the conditional snapshot publication with unconditional `dict.update`. That experiment failed six focused tests and was restored without a commit. This runtime closure therefore uses the exact clean tree at commit `b219457b9d684b436d063b325244e049f5ffaab6` and tree `e332f6d6a8c3aba86345045f1987b8b69d628f6a`.
+
+### Actions
+
+1. Confirmed that the branch was clean at `b219457b9d684b436d063b325244e049f5ffaab6`.
+2. Confirmed the restored updater SHA-256 as `61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3`.
+3. Confirmed the nested vLLM patch SHA-256 as `887b6c2aea1aceb2c0fda95b17acbbc0e5f5868ac10a0c83d4794d2ccf34793d`.
+4. Confirmed the generated vLLM source hashes:
+   - `factory.py`: `951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793`
+   - `ipc_engine.py`: `8dc958e89c91a3c0ac30989f9941bfb54f5f21e56a57693369bf57a908cb5af0`
+   - `packed_tensor.py`: `64fa8c8dd9258a3a6b9a6e0c2bafa4efe074ccf3d6f387b0da74f8339d10f095`
+5. Confirmed remote builder `k3-k8s` was running BuildKit `v0.31.2` for `linux/arm64`.
+6. Discarded the stale pre-critic build context.
+7. Created a fresh archive-only context at `/private/tmp/vime-build-b219457b.x5gFro` from exact HEAD.
+8. Added an ephemeral Dockerfile outside the repository.
+9. Used base image `cw598e.registry.cwcr.cloud/dev/abatilo/vime-delta-poc@sha256:13a921347ded406727454e8c32760d847aae9b1ea16b5ca104c9c50b4546f0a0`.
+10. Applied only the three sparse IPC vLLM files from the nested patch.
+11. Compiled all three generated vLLM files during the build.
+12. Asserted the VIME revision, Git tree, updater hash, argument hash, nested patch hash, generated vLLM hashes, local VIME import path, and TP=4 guard behavior during the build.
+13. Built and pushed tag `cw598e.registry.cwcr.cloud/dev/abatilo/vime-sparse-ipc-e2e:b219457b-k26-guard`.
+14. Recorded immutable image index digest `sha256:3e116e539d6073a9d1d3cc20b743e8858996858ae0e90565385738c384ef6f34`.
+15. Recorded ARM64 manifest digest `sha256:4c6e576302559aafe98867872fd3730c3a622393cb96d3b6b4a90a8bb60b7835`.
+16. Confirmed the index contains one `linux/arm64` image and one provenance attestation.
+17. Confirmed BuildKit metadata embeds revision `b219457b9d684b436d063b325244e049f5ffaab6`, tree `e332f6d6a8c3aba86345045f1987b8b69d628f6a`, and platform `linux/arm64`.
+18. Confirmed node `s16pg1k4` was Ready, ARM64, type `gb300-4x`, with four allocatable GPUs.
+19. Detected an unrelated CoreWeave HPC verification workflow holding all four GPUs.
+20. Inspected that Pod read-only and confirmed it was owned by workflow `hpc-verification-short-gbx00-1785859200`.
+21. Did not delete, preempt, patch, or otherwise mutate the HPC workflow.
+22. Checked all GB300 nodes and found only `s2wng1k4` without GPU requests.
+23. Created a no-GPU model-path probe pinned to `s2wng1k4`.
+24. Kubernetes rejected the probe because that node was unschedulable.
+25. Deleted only the pending proof-created probe.
+26. Created ConfigMap `vime-k26-guard-b219457b`, UID `3a464b93-af61-4161-af4a-2f0fc566b84a`.
+27. Loaded the ConfigMap with `guard_driver.py`, `k26_driver.py`, and `k26_extension.py`.
+28. Verified the live ConfigMap hashes:
+   - `guard_driver.py`: `06cf669b2b96d78efae6bbe42bfb2a0a917c790193ecf249922612f2dcd7dff7`
+   - `k26_driver.py`: `a847caa87d80b30238e414b687ad16762d826a3fdccb95948150a3b65624f121`
+   - `k26_extension.py`: `e35d90f99d647facbcc1e49733cc19aa592cc4468709824fb62296bc2a4e85e6`
+29. Created Pod `vime-k26-guard-b219457b-a`, UID `4965cf25-8c9b-4d37-a114-cc02147dd64c`.
+30. Pinned both containers to immutable image digest `sha256:3e116e539d6073a9d1d3cc20b743e8858996858ae0e90565385738c384ef6f34`.
+31. Pinned the Pod to checkpoint node `s16pg1k4`.
+32. Allowed the Pod to remain Pending while the unrelated HPC workflow completed naturally.
+33. Confirmed Kubernetes scheduled the proof Pod only after the HPC Pod disappeared.
+34. Confirmed the 14,389,097,023-byte image pulled in 5.514 seconds.
+35. Started vLLM with Kimi K2.6 INT4, TP=4, PP=1, DP=1, PCP=1, eager mode, and `sparse_ipc`.
+36. Confirmed vLLM version `0.25.1`.
+37. Confirmed architecture `KimiK25ForConditionalGeneration`.
+38. Confirmed checkpoint size `554.30 GiB` on local XFS.
+39. Confirmed all 64 safetensor shards loaded.
+40. Recorded weight loading time as 229.10 seconds.
+41. Recorded model loading as 243.801112 seconds and 140.47 GiB per TP worker.
+42. Confirmed vLLM created `SparseIPCWeightTransferEngine`.
+43. Confirmed the health endpoint returned HTTP 200.
+44. Confirmed the harness initialized weight transfer.
+45. Confirmed a synthetic expanded worker world with `world_size_across_dp=8` and TP=4 failed closed with `Sparse IPC requires PP=PCP=DP=1`.
+46. Captured two identical baseline A inference responses.
+47. Captured all four worker PIDs, CUDA UUIDs, tensor pointers, backend identity, active state, and selected tensor hashes.
+48. Updated two live BF16 tensors of shape `[7168]` on all four workers from checkpoint A to checkpoint B.
+49. Confirmed the A hashes:
+   - `language_model.model.layers.0.input_layernorm.weight`: `263fb84b74467d229e2ab7557f7d83ad1b7663a524067ea7f854cce268fa1b9b`
+   - `language_model.model.layers.0.post_attention_layernorm.weight`: `6509c7a593bb39e3c0874e103977707cbe2811955cbe79add556e4071db410c5`
+50. Confirmed the B hashes:
+   - `language_model.model.layers.0.input_layernorm.weight`: `0a0352077fd3226873e2ca6635c7a6844dcb87c7a323b44428eb65865097da9b`
+   - `language_model.model.layers.0.post_attention_layernorm.weight`: `992d9313fec27de761b582b0b9c1fba6754c059f5a87075eab62ecf43098e693`
+51. Confirmed each tensor retained its original `data_ptr` across A to B.
+52. Confirmed worker PIDs and CUDA UUIDs remained stable.
+53. Confirmed all four receivers reported `sparse_load_calls=1` and `dense_load_calls=0`.
+54. Confirmed every selected IPC handle hash matched the producer for the receiver's selected CUDA UUID.
+55. Recorded corrected-image sparse B total update time as 4111.096255 ms.
+56. Recorded sparse B maximum receiver update time as 1757.5182319851592 ms.
+57. Recorded sparse B service probe with four successes and zero errors.
+58. Confirmed inference changed from ` Paris. Paris is located in the north-central part of the country, along the` to ` Paris. Paris is known for its iconic landmarks such as the Eiffel Tower,`.
+59. Repeated the sparse lifecycle from B back to A.
+60. Confirmed all four workers returned to the exact A tensor hashes.
+61. Confirmed every tensor pointer, worker PID, and CUDA UUID remained stable.
+62. Confirmed the reset also reported four sparse calls and zero dense calls.
+63. Recorded sparse reset total update time as 2375.307999 ms.
+64. Recorded reset maximum receiver update time as 2.0714339334517717 ms.
+65. Recorded reset service probe with four successes and zero errors.
+66. Confirmed inference returned exactly to the baseline text, token IDs, and log-probability signature.
+67. Confirmed the transfer engine was inactive after each completed lifecycle.
+68. Confirmed the sidecar exited with code 0 and reason `Completed`.
+69. Wrote node-local artifact `/mnt/local/vime-delta-poc/evidence/k26-b219457b/vime-k26-guard-b219457b-a.json`.
+70. Created a short-lived read-only evidence Pod.
+71. Copied the artifact to `/private/tmp/vime-k26-guard-b219457b-a.json`.
+72. Confirmed both copies are 72,236 bytes.
+73. Confirmed both copies have SHA-256 `48c3486c498093f20cb41a413a88d4c96b30caa27386b56960de9865c8257ac0`.
+74. Ran an independent `jq -e` assertion over revision, image, harness hashes, A to B to A values, all pointers, PIDs, UUIDs, backend identity, active state, dense and sparse call counts, producer and receiver handle matching, service errors, inference signatures, and topology error.
+75. The independent assertion passed.
+76. Deleted proof Pod `vime-k26-guard-b219457b-a`.
+77. Deleted evidence reader Pod `vime-k26-guard-reader-b219457b-a`.
+78. Confirmed no Pod with label `app=vime-k26-sparse-ipc` remained.
+79. Retained ConfigMaps `vime-k26-guard-b219457b` and `vime-k26-proof-ec7f8dca` for reproducibility.
+80. Retained the node-local model checkpoints and raw evidence artifacts.
+81. Confirmed the default namespace contains only credential Secrets `cw598e-pull` and `infr-object-storage`.
+82. Confirmed no proof-created credential Secret remains.
+83. Confirmed the branch remained clean at exact HEAD and tree after all runtime work.
+84. Started a final six-agent read-only critic family covering runtime evidence, minimality, lifecycle and topology, benchmark methodology, provenance, and Kubernetes cleanup.
+
+### Paired Full-Reload Context
+
+The corrected b219457b smoke deliberately repeated sparse B and sparse reset A. It did not repeat the seven-minute full model reload because the earlier exact same K2.6 checkpoints and TP=4 runtime already produced five paired sparse-versus-full trials on commit `ec7f8dca90ec6edd5bef50575a24ffd609203943`.
+
+Those five sparse totals were:
+
+- 2392.078623 ms
+- 2350.008319 ms
+- 2298.341696 ms
+- 2361.040962 ms
+- 2413.077988 ms
+
+Those five full reload totals were:
+
+- 431404.977651 ms
+- 438978.388852 ms
+- 434969.218358 ms
+- 446343.066548 ms
+- 436106.355048 ms
+
+The median sparse total was 2361.040962 ms. The median full reload total was 436106.355048 ms. The ratio of median total-update times was 184.7093557744044x. All five sparse trials were faster. This ratio applies to the earlier paired benchmark, not to the corrected smoke's first sparse B update. The corrected smoke verifies the final topology guard image without changing the central transfer implementation.
+
+### Errors & Mistakes
+
+The no-GPU model probe targeted `s2wng1k4` because it was the only GB300 node without GPU requests. Kubernetes reported that node as unschedulable. The probe never scheduled and was deleted. No directory was created because the hostPath used type `Directory`.
+
+A monitoring wrapper assigned to shell variable `status`. zsh reserves `status` as read-only. The wrapper printed `zsh:1: read-only variable: status` after `kubectl wait` had already reported `condition met`. The proof Pod was unaffected. Later inspection confirmed it was Running on `s16pg1k4`.
+
+The first ConfigMap inspection incorrectly labeled base64-encoded source text as hashes. The output was large and not a hash. I later recomputed each live ConfigMap value with `jq -j` and `shasum -a 256`. All three values matched the audited local files.
+
+The first independent artifact assertion used invalid nested `jq` generator syntax. jq returned `syntax error, unexpected ';', expecting '|'`. No artifact condition was evaluated by that failed command. I bound the root object explicitly and reran the full assertion. The corrected assertion passed.
+
+The remote image build emitted warnings about absent CUDA runtime during build-time imports, unavailable `vllm._C`, unsupported Triton on the BuildKit worker, and ModelOpt compatibility. These warnings were expected on the non-GPU build worker. The build-time source hashes and TP=4 guard assertion passed. The GPU runtime later loaded and served K2.6 successfully.
+
+### Dead Ends
+
+Moving the proof to another GB300 node was rejected because the 595 GB prepared checkpoint was node-local to `s16pg1k4`. The only apparently free alternative node was cordoned.
+
+Deleting or preempting the unrelated HPC verification Pod was rejected. The workflow completed naturally and Kubernetes then scheduled the proof.
+
+Repeating the unconditional snapshot publication reduction was rejected after six focused tests proved the branch preserves compatibility with deliberately partial test objects.
+
+Using a mutable image tag for the proof was rejected. Both containers used the immutable image-index digest.
+
+Treating corrected smoke timing as another point in the paired benchmark was rejected. Its purpose was final-image correctness, and its first sparse transfer included materially different receiver behavior. The 184.7x result remains tied to the earlier five paired trials.
+
+### Hints for Future Agents
+
+Use the immutable image digest, not the tag, when reproducing this proof.
+
+Use the retained ConfigMap `vime-k26-guard-b219457b` and node-local artifact hash to confirm harness identity.
+
+The K2.6 prepared checkpoints remain under `/mnt/local/vime-delta-poc/models` on node `s16pg1k4`.
+
+The corrected evidence remains under `/mnt/local/vime-delta-poc/evidence/k26-b219457b`.
+
+The earlier paired benchmark remains under `/mnt/local/vime-delta-poc/evidence/k26-ec7f8dca`.
+
+The sparse interruption totals include pause time that drains an in-flight generation. Receiver apply time is a separate metric.
+
+Do not describe this proof as an integrated Megatron training update. It is a direct same-Pod external CUDA producer driving patched vLLM.
+
+Do not describe the sparse path as transactional rollback. The separate fail-stop characterization requires caller-enforced Pod replacement after a partial multi-rank failure.
+
+Do not claim PP, PCP, or DP support. The final guard intentionally permits only `PP=PCP=DP=1`.
+
+Do not remove the conditional snapshot publication without changing the partial-object invariant or affected tests.
+
+Every future commit on this branch still requires an extremely verbose Git note and a fresh harsh critic family.
+
+Do not push the branch or `refs/notes/commits` without explicit user instruction.
+
+### Codebase Discoveries
+
+The corrected runtime proves that the generated `SparseIPCWeightTransferEngine` works with TP=4 when every receiver worker chooses the IPC handle matching its own CUDA UUID.
+
+The same two replicated norm tensors exist on all four K2.6 TP workers. This makes them suitable for a minimal sparse update proof without implementing checkpoint-wide tensor partition mapping.
+
+The sparse B receiver took approximately 1.69 to 1.76 seconds per worker in this corrected run. The immediate B-to-A reset receiver took approximately 1.76 to 2.07 milliseconds per worker. The total service interruption remained dominated by pause and in-flight generation drain.
+
+The receiver records zero calls through the instrumented dense model load path. The original parameter pointers remain stable across both updates.
+
+The topology guard can be evaluated before the update state is entered. It rejects an expanded worker world with a precise PP, PCP, and DP invariant.
+
+Kubernetes may run short HPC verification workflows that temporarily reserve every GB300 GPU. Waiting preserved unrelated workload ownership and allowed the proof to schedule without intervention.
+
+### Open Questions
+
+The final six-agent read-only critic family was still running when this note section was appended. Its reconciled verdicts must be appended before the goal is marked complete.
+
+The proof does not establish sparse updates for pipeline, prefill-context, data, or expert layouts beyond the guarded TP-only worker world.
+
+The proof updates two selected replicated tensors. A production integration still needs the training-side changed-tensor stream, naming and sharding contract, orchestration, authorization, retries, and fail-stop replacement policy.
