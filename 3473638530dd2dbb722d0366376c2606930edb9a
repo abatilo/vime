@@ -146,3 +146,43 @@ Commit 1b05e40c delayed candidate snapshot publication, kept delta chunks on a p
 11. What are the cold sparse, unchanged sparse, changed sparse, and full IPC timings?
 12. What peak host and GPU memory occurs in each pass?
 13. Can the old proof be deleted without losing unique evidence after the integrated proof succeeds?
+
+## Critic Review After Commit
+
+### Review Family
+1. Erdos the 2nd reviewed committed-version semantics and receiver failure state.
+2. Helmholtz the 2nd reviewed argument and runtime topology fences.
+3. Boyle the 2nd reviewed dtype, packed geometry, and first-sync completeness.
+4. Chandrasekhar the 2nd reviewed packed transport correctness for the exact proof.
+5. Jason the 2nd reviewed full-mode compatibility and patch minimality.
+6. Hegel the 2nd reviewed request quiescence and failure lifecycle behavior.
+7. Zeno the 2nd reviewed cumulative line count and obsolete proof code.
+8. Pauli the 2nd reviewed image-build readiness and final reduction requirements.
+
+### Accepted Findings
+1. The actor role override check is too broad. It rejects an explicit full-to-full override. The next commit will reject only an actual mode change.
+2. Delta validation must require rollout_num_gpus equal to one. The current one-GPU-per-engine fence permits zero engines.
+3. The runtime connection fence must require exactly one rollout engine in addition to engine_gpu_counts equal to [1].
+4. Actor topology must compare the exact pair (actor_num_nodes, actor_num_gpus_per_node) to (1, 1). A product check accepts invalid negative pairs.
+5. Delta validation must reject custom_config_path because custom YAML can alter the audited topology and conversion settings.
+6. Source tensors must be exactly torch.bfloat16 or torch.float32. Element size alone also accepts unsupported FP16 and integer tensors.
+7. The exact linear-attention source geometry must be fenced before packed offsets are trusted. Live checkpoint inspection confirmed qkv [6144, 1024], z [2048, 1024], b [16, 1024], and a [16, 1024].
+8. pause_generation must use mode=wait. Pinned vLLM source confirms wait queues new requests and continues scheduling until in-flight requests drain.
+9. Candidate snapshot updates can run unconditionally because an empty dict update is a no-op.
+10. self.weight_version can be assigned next_weight_version unconditionally after successful completion. Full mode already has that value.
+11. The factory patch contains a no-op blank-line replacement. The next commit will remove those two patch change lines without changing generated source.
+12. The old standalone proof remains until the integrated proof replaces its evidence. It must then be deleted to remove 241 tracked lines.
+
+### Rejected or Deferred Findings
+1. General same-engine retry reconciliation is rejected for this proof. A failure after receiver start is ambiguous and fail-stop. The receiver Pod must be replaced before another attempt.
+2. Resuming inference after a transfer failure is rejected because a receiver can contain partial mutations.
+3. A hardcoded first-sync count of 320 tensors and 1,504,791,232 bytes is rejected from runtime code. Tied-weight training layouts can validly expose a different converted parameter count.
+4. The integrated harness will assert exact checkpoint count, names, value bytes, receiver mapping, and successful generation.
+5. Splitting individual first-sync sparse tensors is deferred unless measured peak memory does not fit. The exact GB300 has ample headroom, and the proof will record peak memory.
+6. Deleting the non-colocated disk-delta branch is rejected as unrelated PR 360 churn.
+7. Deleting the actor branch comments and tautological assertion is deferred because it increases cumulative changed lines without helping the new colocated route.
+8. Removing the actor role override fence is rejected. The normal validator cannot protect a later role-specific mode change.
+9. Removing values.to(param.dtype) in the generated receiver is rejected until live mapping proves every actual source and target dtype.
+10. Removing receiver preflight, clone-before-view, strict metadata zip, one-inflight delta transfer, or exact topology fences is rejected.
+11. The standalone proof files cannot be deleted before replacement evidence succeeds.
+12. Final acceptance remains blocked on the exact derivative image, integrated cold and unchanged and changed sparse passes, ordinary full IPC comparison, runtime hashes, and peak memory evidence.
