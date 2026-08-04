@@ -159,3 +159,82 @@ Will receiver-only sparse latency remain materially below full IPC latency?
 The proof still uses a checkpoint-backed iterator rather than a live Megatron actor.
 
 The sender still performs an O(N) CPU comparison before transfer.
+
+## Immutable-Source Critic Gate for bb79bdc4
+
+The main agent spawned eight independent, read-only critics after commit bb79bdc46e9be22109d1b600d74bfc4bd396b297. Every critic was instructed to read Git history with notes, inspect exact HEAD against pr-360, avoid source and external mutations, honor the exact dense Qwen3.5-0.8B trusted-producer POC boundary, and return GO or BLOCK with source-certain evidence.
+
+One original protocol critic, Aristotle the 3rd at 019fcb9d-6b8f-78c0-bc52-2e8dad652fd6, remained running after three explicit stop requests and never returned a verdict. The main agent closed it and spawned a fresh, narrowly scoped replacement. Leibniz the 3rd returned the eighth completed verdict. No critic changed a file, Git reference, image, registry object, or Kubernetes object.
+
+### Parfit the 3rd — 019fcb9d-649e-7b81-8038-c5fd858d7e05 — BLOCK
+
+Parfit audited the exact one-line tuple and found one false-pass default. mlp_only_layers is canonically an empty list. The code normalized a missing mlp_only_layers attribute to an empty tuple, so absence equaled the expected canonical value.
+
+Decision: ACCEPT. Change the missing default from an empty tuple to the sentinel tuple (None,). The canonical empty list still normalizes to an empty tuple, while absence fails. This changes one line to one line and keeps cumulative 191/16.
+
+### Erdos the 3rd — 019fcb9d-6624-7593-ae13-23a25d884876 — GO
+
+Erdos confirmed the canonical check is the smallest safe identity fence. Removing it weakens identity. Folding it into an unchanged source line increases cumulative deletions. Erdos independently confirmed global owner lifetime and post-transfer snapshot publication are required.
+
+Decision: ACCEPT GO. No separate source change follows.
+
+### Cicero the 3rd — 019fcb9d-6794-7e22-962c-2d56819cc62b — BLOCK
+
+Cicero found that the canonical tuple checks top-level architectures and text_config but omits vision_config. Pinned vLLM instantiates Qwen3.5 conditional generation through a model that includes the Qwen3 vision module. A different vision construction can change those static parameter names and shapes while passing the current tuple.
+
+The proof intentionally mutates only 320 language tensors and excludes 153 visual tensors. Adding vision construction fields does not claim sparse visual updates. It ensures the receiver's omitted static visual module is still the exact module from the mounted canonical checkpoint.
+
+Decision: ACCEPT a line-neutral extension of the existing tuple. Add only vision parameter-construction fields. Do not add processor or behavior-only fields.
+
+The main agent queried the mounted Qwen3_5VisionConfig with explicit context inference-dev-eu-n-04a. Canonical construction values are model_type qwen3_5_vision, depth 12, hidden_size 768, intermediate_size 3072, num_heads 12, in_channels 3, patch_size 16, temporal_patch_size 2, spatial_merge_size 2, out_hidden_size 1024, num_position_embeddings 2304, hidden_act gelu_pytorch_tanh, deepstack_visual_indexes empty, and dtype None.
+
+The vision dtype expected value is None. The updated tuple must use a distinct missing sentinel for this attribute, or absence would equal the expected value. The empty deepstack_visual_indexes list also requires a distinct missing sentinel.
+
+### Maxwell the 3rd — 019fcb9d-690d-7f81-985d-fc4801aab554 — GO
+
+Maxwell confirmed the tuple is delta-only, deterministic, and nonmutating. Dictionary equality ignores key order. str(dtype) introduces strict version coupling, but representation drift rejects safely instead of accepting silently. Maxwell confirmed Ruff intentionally ignores E501 and found no functional reason to add lines.
+
+Decision: ACCEPT GO. Keep the one-line representation.
+
+### Aristotle the 3rd — 019fcb9d-6b8f-78c0-bc52-2e8dad652fd6 — NO VERDICT
+
+Aristotle remained running after repeated requests to return immediately. The main agent closed the agent. No finding or source decision is attributed to this stalled review.
+
+### Bohr the 3rd — 019fcb9d-6f93-7ab0-b04e-581af1cf4ea1 — BLOCK on interrupted independent verification only
+
+Bohr found no source defect. Bohr confirmed exact one-line replacement and cumulative 191/16 but did not finish independent patch, hash, Ruff, and compile checks before the stop request.
+
+Decision: SATISFIED by independent main-agent evidence. The main agent created /tmp/vllm-bb79bdc4-review.7IpEVw from pinned vLLM 752a3a504485790a2e8491cacbb35c137339ad34. All three nested hunks applied cleanly. Generated files passed compilation and Ruff. Generated hashes matched 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793, 30625ff4dbb4984cdc5d4843c98ce6e41b43da1864ab1a7568002072bc28976c, and 64fa8c8dd9258a3a6b9a6e0c2bafa4efe074ccf3d6f387b0da74f8339d10f095.
+
+The main agent also created fresh exact VIME archive /tmp/vime-bb79bdc4-archive.1dtDo1. It matched commit bb79bdc4 and tree ddfeecb34a62dca741c08dba2cdeefc57b5c3b6b. All seven changed source-file hashes were recorded and git diff --check passed.
+
+### Hume the 3rd — 019fcb9d-753b-7a11-bf6d-a686d0e02895 — GO
+
+Hume found no source blocker before the runtime gate. Hume required a fresh exact tree archive, immutable ARM64 base and output digest, in-image patch/import/compile/hash assertions, shared GPU UUID, memory-backed /dev/shm, direct sparse proof, full IPC control, fused-shard proof, exact changed indices, unchanged neighbors, stable data_ptr, and no dense reload.
+
+Decision: ACCEPT GO and runtime gate.
+
+### Hubble the 3rd — 019fcb9d-7787-7130-a4ce-330a61f929aa — GO
+
+Hubble found no source-certain blocker within the stated POC. The seven-file path consistently fences the exact checkpoint, emits changed indices and values, preserves owners through acknowledgement, and applies validated sparse IPC patches.
+
+Decision: ACCEPT GO.
+
+### Leibniz the 3rd — 019fcba5-b225-7b21-8220-c36e96464bf7 — GO replacement verdict
+
+Leibniz replaced the stalled protocol critic. Leibniz confirmed owner lifetime through RPC completion and gather barriers, receiver validation and application, publication only after completion, full-mode isolation, exact trusted single-GPU scope, and cumulative 191/16.
+
+Decision: ACCEPT GO.
+
+### Main-Agent Reconciliation
+
+Apply two line-neutral edits to the one canonical tuple line:
+
+1. Change the missing mlp_only_layers default from empty tuple to (None,).
+2. Add the exact vision scalar tuple, deepstack_visual_indexes tuple with a missing sentinel, and vision dtype with a missing sentinel.
+
+The update will replace one line with one line relative to bb79bdc4. Against pr-360, vime/backends/megatron_utils/arguments.py remains one cumulative insertion and zero deletions. The complete product diff remains 191 insertions and 16 deletions.
+
+The vision fields fence receiver construction only. The current POC still synchronizes and verifies language tensors, not visual tensors.
+
+No source edit, image build, registry push, or Kubernetes mutation occurred before this critic gate and reconciliation were attached to bb79bdc4.
