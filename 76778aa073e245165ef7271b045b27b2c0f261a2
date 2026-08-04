@@ -107,3 +107,65 @@ Will the direct, full-control, and fused-shard proofs reproduce on the exact fin
 The proof still uses a checkpoint-backed iterator instead of a live Megatron actor.
 
 The sender's O(N) CPU comparison remains the next performance bottleneck.
+
+## Critic Review After Commit
+
+### Review Family
+
+Eight fresh read-only critics reviewed exact commit 76778aa073e245165ef7271b045b27b2c0f261a2 and cumulative pr-360...76778aa0.
+
+1. Bacon the 2nd inventoried parameter wrappers and storage variants.
+2. Hilbert the 2nd audited validation ordering, parser defaults, and configuration application.
+3. Hume the 2nd audited one-line minimality.
+4. Kierkegaard the 3rd ran a 16-case adversarial matrix.
+5. Kuhn the 3rd inspected FP4, FP8, Transformer Engine, and parameter backup behavior.
+6. Euler the 3rd audited exact-archive build readiness.
+7. Galileo the 3rd searched for concrete late failures.
+8. Carver the 3rd performed the final simplicity review.
+
+### Verdict
+
+Seven critics returned GO and found no regression or line reduction.
+
+Kuhn the 3rd returned NO-GO with a reproduced NVFP4Tensor failure. The exact unsupported combination was --fp4-format e2m1 with --fp4-param-gather, represented on the parsed namespace as fp4_param=True.
+
+The validation smoke printed:
+
+VALIDATION_PASSED fp4=e2m1 fp4_param=True
+
+Pinned Megatron created NVFP4Tensor parameters through get_fp4_context. Transformer Engine 2.16.1 reproduced a RecursionError during detach().flatten() after the rollout engine had paused. The smallest correction is:
+
+or getattr(args, "fp4_param", False)
+
+No critic edited the worktree.
+
+### Confirmed Correctness
+
+1. The FP16 and fp8_param_gather fences reject before parse_args returns.
+2. BF16 narrow mode remains accepted.
+3. Full mode remains unchanged for ordinary, FP16, and FP8 configurations.
+4. Missing optional dtype attributes remain compatible.
+5. Missing delta topology attributes fail closed.
+6. Actor role overrides cannot change update_weight_mode.
+7. The sparse_ipc backend selection remains exact.
+8. The FP8 fence is one line and minimal.
+9. The worktree remained clean.
+10. No other reproducible blocker was returned before the bounded audits stopped.
+
+### Verification Record
+
+1. All 25 focused tests passed with two existing warnings.
+2. One critic passed 31 repository tests and a 16-case adversarial matrix.
+3. The parent-versus-child matrix printed MATRIX_OK.
+4. Full vime_validate_args ordering passed.
+5. Ruff, Python compilation, and diff checks passed.
+6. All 20 branch commits after pr-360 had complete notes.
+7. The exact archive SHA-256 was 2a8291ac7dd2ac02a1510a928763553bafc14f7131110e8c3671b355307c5d19.
+8. The updater and nested vLLM patch remained unchanged.
+9. The k3-k8s builder and immutable base digest remained available.
+
+### Build Gate
+
+The immutable-image build gate is denied for 76778aa0 because the FP4 parameter wrapper reaches a known late failure.
+
+A new one-line commit must reject fp4_param in the existing early delta fence. That commit requires its own verbose note and fresh parameter-representation critic family.
