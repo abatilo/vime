@@ -158,3 +158,32 @@ Large-model benchmarking is deferred. The current acceptance target is a decisiv
 4. Spawn another fresh critic family after that commit.
 5. Build an immutable image from the reviewed final commit only after the new critic gate passes.
 6. Repeat the sparse and full IPC proof with that exact image.
+
+## Pre-Commit Correction to Critic Reconciliation
+
+The fixed-offset reduction listed above was rejected after live checkpoint validation. Before committing the proposed cleanup, the main agent inspected the exact Qwen3.5-0.8B checkpoint mounted in Pod `vime-sparse-e2e-017629a8-b` on Kubernetes context `inference-dev-eu-n-04a`.
+
+The checkpoint reported these source shapes:
+
+1. `self_attn.q_proj.weight`: `(4096, 1024)`.
+2. `self_attn.k_proj.weight`: `(512, 1024)`.
+3. `self_attn.v_proj.weight`: `(512, 1024)`.
+4. `mlp.gate_proj.weight`: `(3584, 1024)`.
+5. `mlp.up_proj.weight`: `(3584, 1024)`.
+6. `linear_attn.in_proj_qkv.weight`: `(6144, 1024)`.
+7. `linear_attn.in_proj_z.weight`: `(2048, 1024)`.
+8. `linear_attn.in_proj_b.weight`: `(16, 1024)`.
+9. `linear_attn.in_proj_a.weight`: `(16, 1024)`.
+
+The critic proposal assumed a q projection size of 2097152 elements. The actual q projection contains 4194304 elements. Its proposed k offset of 2097152 and v offset of 2621440 were therefore wrong. The actual dynamic offsets are 4194304 for k and 4718592 for v.
+
+The nested checkpoint text configuration still reports hidden size 1024, intermediate size 3584, eight attention heads, two key-value heads, head dimension 256, 24 layers, and full-attention interval four. Those coarse fields do not make the critic's assumed q projection width valid.
+
+The uncommitted fixed-offset edit was fully reverted. `_delta_sizes` and predecessor-based offset calculation remain unchanged. This preserves the implementation that already passed the integrated full-checkpoint proof and derives offsets from actual converted tensors.
+
+The two independent safe reductions remain accepted:
+
+1. Fold linear-attention shape mismatch checking into one condition and remove the successful-match break.
+2. Remove the redundant `owner is not None` condition before `pop(id(owner), None)`.
+
+This correction supersedes only the fixed-offset portion of the preceding accepted-reductions section. It is recorded here so future agents do not repeat the same model-geometry mistake.
