@@ -322,7 +322,6 @@ index 03433ed75..457e36de3 100644
          self.weight_transfer_engine.start_weight_update()
          self._weight_update_active = True
 diff --git a/vllm/distributed/weight_transfer/factory.py b/vllm/distributed/weight_transfer/factory.py
-index a253363d7..0f3444748 100644
 --- a/vllm/distributed/weight_transfer/factory.py
 +++ b/vllm/distributed/weight_transfer/factory.py
 @@ -130,2 +130,8 @@ WeightTransferEngineFactory.register_engine(
@@ -335,7 +334,6 @@ index a253363d7..0f3444748 100644
  WeightTransferEngineFactory.register_engine(
      "sparse_nccl",
 diff --git a/vllm/distributed/weight_transfer/ipc_engine.py b/vllm/distributed/weight_transfer/ipc_engine.py
-index f1b607089..6321ff45b 100644
 --- a/vllm/distributed/weight_transfer/ipc_engine.py
 +++ b/vllm/distributed/weight_transfer/ipc_engine.py
 @@ -30,4 +30,8 @@ from vllm.distributed.weight_transfer.packed_tensor import (
@@ -388,7 +386,6 @@ index f1b607089..6321ff45b 100644
 +        for patch in patches:
 +            SparseNCCLWeightTransferEngine._apply_patch(self, patch)
 diff --git a/vllm/distributed/weight_transfer/packed_tensor.py b/vllm/distributed/weight_transfer/packed_tensor.py
-index ce42c691f..3a82e3e1b 100644
 --- a/vllm/distributed/weight_transfer/packed_tensor.py
 +++ b/vllm/distributed/weight_transfer/packed_tensor.py
 @@ -427,4 +427,6 @@ def packed_ipc_consumer(
