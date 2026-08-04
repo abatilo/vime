@@ -1,0 +1,141 @@
+## Conversation
+
+The user asked for a speed-of-light, end-to-end sparse delta weight synchronization proof of concept with frequent atomic commits. After every commit, the user requires a fresh family of harsh but fair critics focused on reducing cumulative changed lines without weakening functionality. The user permits proof-of-concept code without committed tests or explanatory comments. The repository AGENTS.md requires every commit to carry an extremely verbose Git note.
+
+Parent commit 1b444638a8281cedc1175a956775e3de38e7c8ab reduced the nested sparse receiver by three cumulative lines and closed scalar, quantization-config, and parsed vocabulary boundaries. Its mandatory eight-agent critic family found one remaining source-certain route mismatch. Parsed Megatron vocabulary values were fixed at 248320, but the Hugging Face checkpoint configuration was not compared. This commit adds only that comparison.
+
+## Actions
+
+1. Read the complete Git note on parent 1b444638 before reviewing or editing source.
+2. Spawned eight fresh, independent, read-only critics against exact parent 1b444638.
+3. Required every critic to inspect Git history with notes and measure minimality against pr-360.
+4. Collected verdicts for cumulative minimality, argument timing, receiver semantics, packed IPC, protocol lifetime, build readiness, non-delta behavior, and final source signoff.
+5. Appended the complete critic family, identifiers, evidence, decisions, and rejected proposals to the Git note on 1b444638 before editing.
+6. Rejected restoring receiver staging because it adds three lines for malformed input outside the trusted POC route.
+7. Rejected deleting _IPC_UPDATE_OWNERS because it reopens a proven lifetime hole between IPC export and ownership transfer into pending.
+8. Read Git blame for the owner registry, registration, acknowledgement, barrier, and cleanup lines.
+9. Read the complete relevant ownership notes on 5bcb1586, baf44dd9, and 13a528db.
+10. Confirmed the global registry roots CUDA storage before gather, serialization, and Ray submission can fail.
+11. Confirmed the registry intentionally retains ambiguous owners until fail-stop process exit.
+12. Accepted the one-line checkpoint vocabulary comparison recommended by Fermat the 3rd.
+13. Queried the exact mounted Qwen3.5-0.8B checkpoint configuration in Pod vime-sparse-e2e-13a528db-a.
+14. Used explicit Kubernetes context inference-dev-eu-n-04a for that read-only query.
+15. AutoConfig reported Qwen3_5Config and Qwen3_5TextConfig.
+16. Confirmed top-level vocab_size is None.
+17. Confirmed text_config.vocab_size is exactly 248320.
+18. Added one tuple to the existing _hf_validate_args field comparison table.
+19. The new compare function requires checkpoint vocab_size to equal args.vocab_size only when update_weight_mode is delta.
+20. The compare function defaults missing update_weight_mode to full, preserving historical direct callers and full mode.
+21. Added no new helper, branch block, abstraction, dependency, comment, manifest, or committed test.
+22. Used apply_patch for the one-line source edit.
+23. Ran git diff --check. It completed with no output.
+24. Ran Ruff on vime/backends/megatron_utils/arguments.py. Ruff reported All checks passed.
+25. Ran Python 3.10 compilation on vime/backends/megatron_utils/arguments.py. Compilation passed.
+26. Ran PYTHONPATH=. python3.10 -m pytest -q tests/utils/test_update_weight_from_tensor.py tests/test_megatron_argument_validation.py tests/utils/test_vllm_engine.py::test_compute_server_args_no_sleep_mode_from_colocate.
+27. Pytest collected 25 tests and reported 25 passed, 2 warnings in 0.97 seconds.
+28. The warnings were the existing pynvml deprecation warning and missing local Megatron package warning.
+29. Ran /tmp/vime-sparse-e2e.WliQis/quarantine_smoke.py with PYTHONPATH=.
+30. The smoke verified early CUDA owner registration, ambiguous failure retention, duplicate cleanup, and merged Qwen metadata.
+31. The ownership smoke reported quarantine and merged metadata smoke passed.
+32. Ran a dedicated checkpoint vocabulary boundary matrix against the exact _hf_validate_args function.
+33. Confirmed delta accepts checkpoint vocab_size 248320 with args.vocab_size 248320.
+34. Confirmed delta rejects checkpoint vocab_size 17 with args.vocab_size 248320.
+35. Confirmed the rejection message identifies vocab_size.
+36. Confirmed full mode accepts the mismatch.
+37. Confirmed a historical caller without update_weight_mode accepts the mismatch through the full-mode default.
+38. Confirmed the source change is exactly one insertion in one product file.
+39. Confirmed the cumulative diff against pr-360 is now 191 insertions and 16 deletions across seven files.
+40. Confirmed the new cumulative file count is 1/0 for vime/backends/megatron_utils/arguments.py.
+41. Confirmed the other cumulative counts remain 73/0 for the nested vLLM patch, 1/1 for actor.py, 1/1 for hf_weight_iterator_direct.py, 92/6 for update_weight_from_tensor.py, 2/2 for vllm_engine.py, and 21/6 for vime/utils/arguments.py.
+42. Staged only vime/backends/megatron_utils/arguments.py.
+43. Ran git diff --cached --check. It completed with no output.
+44. Inspected the complete staged one-line diff.
+45. Committed with message fix: bind delta checkpoint vocabulary.
+46. The exact commit is 4470da26117419e5381a0cf00b725608aaeb3175.
+47. The exact Git tree is b98f3fd5f4e3b0afc5ab437f77e5fa642ce1c16a.
+48. vime/backends/megatron_utils/arguments.py SHA-256 is df025a81890394143048c7d32d7b8a3c72250e2b9ddaf3610fdedaa630ea3261.
+49. docker/patch/latest/vllm.patch remains byte-identical at be565ffc0ed9117f8397e645cfce490f2533944aae7f84337304958f03b1bc47.
+50. vime/utils/arguments.py remains byte-identical at b2c014d7564f7933acaba3a7754a92dfa82db784adb51eeda9006b032f344879.
+51. update_weight_from_tensor.py remains byte-identical at 61290b362f34d45489130b3cfb17f7f87b81ad557c55d59f00720e35dbc9aaa3.
+52. Confirmed the worktree was clean after the commit.
+53. No image, registry object, Kubernetes object, remote branch, pull request, or Git remote changed in this commit.
+
+## Errors & Mistakes
+
+No implementation, lint, compile, test, ownership-smoke, boundary-matrix, staging, or commit command failed.
+
+One critic initially proposed deleting four _IPC_UPDATE_OWNERS lines without a lifetime trace. The main agent did not accept the claimed line reduction. Source history and prior failure smokes show that pending does not receive ownership until _send_to_colocated_engine returns. A failure after IPC metadata escapes but before return would otherwise release the exported allocation.
+
+The same critic did not return a detailed follow-up before the review was closed. The rejection is based on current source, Git blame, complete prior notes, and reproduced ownership smoke evidence.
+
+## Dead Ends
+
+Deleting the global CUDA owner registry is rejected. The local pending list cannot protect pre-return gather, serialization, or Ray submission failures.
+
+Clearing the global owner registry wholesale after a later success is rejected. That could release an owner retained from an earlier ambiguous failure.
+
+Restoring the sparse receiver staging list is rejected. It adds three lines and does not make all application failures transactional.
+
+Comparing checkpoint vocabulary in vime/utils/arguments.py is rejected because the Hugging Face config object is not available there. Reloading AutoConfig would add I/O and more lines.
+
+Comparing vocabulary unconditionally is rejected because this proof must not expand full-mode behavior.
+
+Adding a dedicated committed test is rejected because the user did not request committed tests. The focused suite and external boundary matrix passed.
+
+Changing any vLLM patch, updater, engine, actor, iterator, manifest, image, or cluster object in this commit is rejected as unrelated.
+
+## Hints for Future Agents
+
+Read this note and the complete post-commit review appended to 1b444638 before changing checkpoint or owner validation.
+
+Keep the vocab_size field entry delta-only. Full mode and callers without update_weight_mode must preserve prior behavior.
+
+The exact canonical Hugging Face text_config.vocab_size is 248320.
+
+The exact final candidate commit is 4470da26117419e5381a0cf00b725608aaeb3175 until a later source review requires another change.
+
+The nested patch and its generated vLLM hashes remain unchanged from 1b444638.
+
+The final generated factory.py SHA-256 remains 951f65eedd5812feb67d705cc01160e1291f051d5f63f70041d75f98c6a27793.
+
+The final generated ipc_engine.py SHA-256 remains 30625ff4dbb4984cdc5d4843c98ce6e41b43da1864ab1a7568002072bc28976c.
+
+The final generated packed_tensor.py SHA-256 remains 64fa8c8dd9258a3a6b9a6e0c2bafa4efe074ccf3d6f387b0da74f8339d10f095.
+
+Do not delete _IPC_UPDATE_OWNERS, its early registration, post-acknowledgement cleanup, Ray wait, or slot barrier.
+
+A fresh post-4470da26 critic family is mandatory before the immutable image build.
+
+Build the eventual final image from a fresh Git archive and immutable ARM64 base digest.
+
+Every Kubernetes command must use --context inference-dev-eu-n-04a.
+
+Do not push the branch or refs/notes/commits unless the user explicitly asks.
+
+## Codebase Discoveries
+
+_hf_validate_args selects hf_config.text_config before it iterates the field comparison table. This exposes Qwen3.5 text vocabulary at the existing validation boundary.
+
+The mounted Qwen3.5-0.8B top-level config has no vocab_size, but its text config has vocab_size 248320.
+
+_set_default_megatron_args computes padded_vocab_size before VIME delta validation.
+
+vLLM argument parsing and merge also occur before VIME delta validation.
+
+A compare function in the existing field table can scope checkpoint vocabulary validation to delta mode in one line.
+
+The owner registry and pending list cover different lifetime intervals. The registry covers pre-return failures, while pending bounds successful in-flight work.
+
+## Open Questions
+
+Will the mandatory post-4470da26 critic family approve the one-line checkpoint vocabulary fence?
+
+Will the exact final image preserve all recorded source and generated vLLM hashes?
+
+Will the direct sparse, full IPC control, and fused packed-shard proofs pass on exact commit 4470da26?
+
+Will the receiver-only speedup remain materially faster than full IPC after the final image rebuild?
+
+The proof still uses a checkpoint-backed iterator rather than a live Megatron actor. A full live actor proof remains future work.
+
+The sender still performs an O(N) CPU comparison before sparse transfer.
